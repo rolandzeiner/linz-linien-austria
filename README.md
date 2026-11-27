@@ -167,7 +167,7 @@ entity: sensor.linz_donau_hauptbahnhof_next_departure
 | `show_delay_colors` | `true` | Colour times red when late and blue when early. Cancelled trips stay red. |
 | `show_alerts` | `true` | Show the disruption banner, limited to lines visible on the card. |
 | `hide_header` | `false` | Hide the stop name and icon row. |
-| `pulse_live` | `true` | Pulse the realtime dot. Reduced motion turns it off. |
+| `pulse_live` | `false` | Pulse the realtime dot. Reduced motion turns it off. |
 | `enable_animations` | `false` | Fade the card in and animate colour changes. |
 
 With **Show onward stops** on, select a departure (or press Enter or Space on it) to unfold the rest of its trip.

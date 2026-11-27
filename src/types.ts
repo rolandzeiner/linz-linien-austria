@@ -342,11 +342,10 @@ export interface LinzLinienAustriaCardConfig extends LovelaceCardConfig {
    *  accent. Missing entries fall back to the MoT default. */
   line_colors?: Record<string, string>;
   /** Subtle pulse animation on the green "Live" bullet that
-   *  prefixes realtime-corrected times. Defaults true. Set false
-   *  for users who find motion distracting (the prefers-reduced-
-   *  motion catch-all already suppresses it system-side; this is
-   *  the opt-out for users who haven't set the OS preference but
-   *  still want a static dot). */
+   *  prefixes realtime-corrected times. Defaults false: nearly every
+   *  row is realtime, so the pulse never stops, and on a Galaxy Tab A8
+   *  wall tablet it cost +17 points of CPU (measured 2026-11-27). The
+   *  prefers-reduced-motion catch-all suppresses it even when on. */
   pulse_live?: boolean;
   /** Master CSS-animation toggle. Defaults OFF. When on, adds a
    *  one-shot card-mount fade-in plus longer-duration transitions

@@ -819,8 +819,8 @@ export const cardStyles = css`
     }
   }
 
-  /* Opt-out: card-config pulse_live=false lands a no-pulse class
-     on the ha-card. Static dot, full opacity, no scale. */
+  /* pulse_live is off by default, which lands a no-pulse class on
+     the ha-card: static dot, full opacity, no scale. */
   ha-card.no-pulse .row-rt .row-time::before {
     animation: none;
     opacity: 1;

@@ -63,7 +63,7 @@
     "show_alerts": "Verkehrsinfo anzeigen",
     "show_alerts_helper": "Aufklappbares Verkehrsinfo-Banner über der Abfahrtsliste anzeigen, wenn LINZ AG aktuelle Hinweise veröffentlicht.",
     "pulse_live": "Live-Indikator pulsiert",
-    "pulse_live_helper": "Der grüne Punkt vor Echtzeit-Minutenangaben pulsiert dezent. Standard: an. Bei aktivierter Systemeinstellung \"Bewegung reduzieren\" erscheint der Punkt unabhängig von diesem Schalter statisch.",
+    "pulse_live_helper": "Der grüne Punkt vor Echtzeit-Minutenangaben pulsiert dezent. Standard: aus. Bei aktivierter Systemeinstellung \"Bewegung reduzieren\" erscheint der Punkt unabhängig von diesem Schalter statisch.",
     "enable_animations": "CSS-Animationen",
     "enable_animations_helper": "Sanftes Einblenden beim Laden der Karte plus weichere Farbübergänge (Linienbadge bei wechselndem Verkehrsmittel, Hero-Akzent, Hover-Tönung, Verkehrsinfo-Banner). Standard: aus, ruhiger statischer Look. Die Systemeinstellung \"Bewegung reduzieren\" hat weiterhin Vorrang.",
     "section_per_line": "Fußweg, Richtung & Farbe pro Linie",
