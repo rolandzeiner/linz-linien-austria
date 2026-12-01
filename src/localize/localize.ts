@@ -22,7 +22,7 @@ function resolveString(path: string, dictionary: Dict): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
-export interface TranslateContext {
+interface TranslateContext {
   /** Optional override from card config (`config.language`). */
   configLanguage?: string | undefined;
   /** The active HA frontend language — pass `this.hass?.language`. */
