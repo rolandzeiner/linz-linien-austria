@@ -7,6 +7,10 @@
 // from it.
 import { defineConfig } from "vite-plus";
 
+// Strips comments and indentation from the css templates (the canonical
+// copy's header says why and how it is wired).
+import stripCssComments from "./scripts/strip-css-comments.mjs";
+
 // MUST be a legal comment — `/*! ... */` — not `//`. The minifier strips
 // ordinary comments including a `//` banner, silently. `comments: { legal:
 // true }` below is the other half of the same requirement.
@@ -15,9 +19,11 @@ const banner =
 
 // Dev vs prod comes from Vite's mode, not from a watch env var: `npm run dev`
 // passes `--mode development`, a plain `vp build` is production.
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const dev = mode === "development";
   return {
+    // Production builds only: off under `npm run dev` and `vp test`.
+    plugins: [command === "build" && !dev && stripCssComments()].filter(Boolean),
     build: {
       // Library mode: one ES module, no index.html, no hashed file name.
       lib: {
