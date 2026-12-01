@@ -2,16 +2,12 @@ import { css } from "lit";
 
 /** Card styles — live in the shadow root. CSS custom properties pierce
  *  the boundary so `var(--primary-color)` etc. resolve to the user's
- *  active HA theme. Container queries gate density tiers because the
- *  card commonly lives in section-view grid columns of 280–1200 px on
- *  the same screen.
+ *  active HA theme. A container query tightens the card below 360 px,
+ *  since it commonly lives in section-view grid columns of 280–1200 px
+ *  on the same screen.
  */
 export const cardStyles = css`
   :host {
-    /* color-scheme enables light-dark() and steers forced-colors
-       palette selection (WCAG 1.4.11). HA's active theme drives the
-       resolution; the card just opts in. */
-    color-scheme: light dark;
     display: block;
   }
 
@@ -75,12 +71,9 @@ export const cardStyles = css`
        so the card moves with HA when tokens evolve. Values match
        wiener-linien-austria so a stacked dashboard reads as one
        family. */
-    /* These names were wrong until v0.7.2 and nothing complained: var()
-       on a token HA does not define is not an error, it just resolves to
-       the fallback. So the card ran entirely on its own literals while
-       looking theme-aware — which is how --ha-spacing-3 came to mean
-       14px on one line and 12px on the next, and --ha-spacing-2 meant
-       8px in one place and 10px in another.
+    /* A wrong token name fails silently: var() on a token HA doesn't
+       define resolves to the fallback, so the card runs on its own
+       literals while looking theme-aware.
 
        Verified against the frontend's src/resources/theme/core.globals.ts:
          --ha-space-N          4px grid, 1…20   (was --ha-spacing-N)
@@ -104,9 +97,8 @@ export const cardStyles = css`
     --linz-pad-y:     var(--ha-space-3, 12px);
     --linz-row-gap:   var(--ha-space-3, 12px);
     --linz-tile-size: 40px;
-    /* Hero countdown size — bumped at wide widths, scaled down at
-       cramped widths via the container queries at the bottom of this
-       stylesheet. Matches the wiener-linien-card responsive pattern. */
+    /* Hero countdown size — scaled down below 360 px by the container
+       query at the bottom of this stylesheet. Matches the wiener-linien-card responsive pattern. */
     --linz-metric-size: 2.75rem;
   }
 
@@ -457,8 +449,8 @@ export const cardStyles = css`
     flex-shrink: 0;
   }
 
-  /* Departures list — 6 px vertical padding, hairline divider, no
-     border on last child. Inside the same horizontal padding as the
+  /* Departures list — rows with 6 px vertical padding, hairline
+     divider, no border on last child. Inside the same horizontal padding as the
      header so badges align with the icon-tile. */
   .departures {
     list-style: none;
@@ -619,7 +611,7 @@ export const cardStyles = css`
     white-space: nowrap;
     border: 0;
   }
-  /* Trailing platform marker — small, muted, monospace digits so
+  /* Trailing platform marker — small, muted, tabular digits so
      "Steig 7" / "Steig 12" line up visually across rows. */
   .row-platform {
     font-size: 0.7rem;
@@ -634,9 +626,6 @@ export const cardStyles = css`
       transparent
     );
   }
-  /* Chevron toggle for the onward-stop panel. 40px square meets the
-     WCAG 2.5.8 target minimum even though the glyph is 20px, and the
-     negative margin keeps it from pushing the time column around. */
   /* Decorative chevron. One icon that rotates on expand rather than
      swapping mdi:chevron-down for mdi:chevron-up — a swap can't be
      transitioned, and the rotation reads as the row opening. */
@@ -788,9 +777,8 @@ export const cardStyles = css`
   }
   /* Realtime cue — leading green bullet on the time cell. Pairs with
      the green colour to satisfy WCAG 1.4.1 (use of colour) without
-     adding visual weight. aria-hidden on the pseudo-element is implicit
-     since ::before content isn't read by screen readers; the row's
-     existing aria-label already says "live" when realtime. */
+     adding visual weight. An expandable row's aria-label stands in for
+     its content; on a plain row a screen reader may read the bullet. */
   .row-rt .row-time::before {
     content: "•";
     color: var(--linz-rt);
@@ -819,8 +807,8 @@ export const cardStyles = css`
     }
   }
 
-  /* Opt-out: card-config pulse_live=false lands a no-pulse class
-     on the ha-card. Static dot, full opacity, no scale. */
+  /* pulse_live is off by default, which lands a no-pulse class on
+     the ha-card: static dot, full opacity, no scale. */
   ha-card.no-pulse .row-rt .row-time::before {
     animation: none;
     opacity: 1;
@@ -1032,7 +1020,7 @@ export const cardStyles = css`
     font-size: 0.7rem;
   }
 
-  /* Line badge — compact pill, accent-tinted, FIXED width so 1-digit
+  /* Line badge — compact, accent-filled, FIXED width so 1-digit
      ("2"), 2-digit ("45"), and 3-digit ("191") line numbers all occupy
      the same horizontal slot and the row text columns line up. The
      icon is fixed-size; the number column gets centered inside the
@@ -1159,41 +1147,6 @@ export const cardStyles = css`
       scroll-behavior: auto !important;
     }
   }
-
-  /* Version-mismatch banner — surfaced when the WS probe reports a
-     different CARD_VERSION than the bundle in the user's tab. Sits at
-     the top of <ha-card>, full-bleed (the card has no horizontal
-     padding on its root). The reload button (renderVersionBanner in
-     shared-render.ts) wipes the cache storage and hard-reloads. */
-  .version-notice {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    background: var(--linz-warning, #f59e0b);
-    color: #fff;
-    padding: 10px 14px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-  }
-  .version-reload-btn {
-    flex-shrink: 0;
-    background: #fff;
-    color: var(--linz-warning, #f59e0b);
-    border: none;
-    border-radius: 999px;
-    padding: 6px 14px;
-    font-weight: 600;
-    font-size: 0.75rem;
-    cursor: pointer;
-  }
-  .version-reload-btn:hover {
-    background: rgba(255, 255, 255, 0.92);
-  }
-  .version-reload-btn:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
-  }
 `;
 
 /** Editor styles. HA form components ship their own theming — keep
@@ -1304,11 +1257,6 @@ export const editorStyles = css`
     flex-direction: column;
     gap: 6px;
   }
-  /* Row layout: badge | walk-group | (1fr spacer) | colour-chip | clear.
-     Walk group is fixed-width and visually one unit (no internal gap).
-     Spacer (1fr) absorbs slack so the colour chip sits flush at the
-     right edge regardless of badge width. The clear button collapses
-     to a small × that doesn't dominate the row. */
   .per-line-row {
     display: grid;
     /* badge | walk | direction | colour | clear. The colour takes the
@@ -1444,13 +1392,10 @@ export const editorStyles = css`
     outline-offset: -2px;
   }
 
-  /* Colour swatch — the control IS the colour. It previously spelled
-     its own hex out in monospace beside a palette icon, which cost
-     about seven characters of row width and told the user something the
-     swatch already shows; the exact value is one click away in the OS
-     picker. The actual
-     <input type="color"> sits invisibly on top so the OS picker opens
-     on click anywhere on the chip. */
+  /* Colour swatch — the control IS the colour; the exact value is one
+     click away in the OS picker. The actual <input type="color"> sits
+     invisibly on top so the picker opens on a click anywhere on the
+     chip. */
   .per-line-color-chip {
     --swatch-color: var(--linz-accent, #f08000);
     position: relative;

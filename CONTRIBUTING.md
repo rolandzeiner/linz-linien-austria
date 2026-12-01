@@ -77,6 +77,7 @@ Things in `vite.config.ts` that fail silently if you change them:
 - **`lint.options.denyWarnings: true`.** Without it `vp check` exits 0 on warnings, and CI and pre-commit let them through.
 - **`codeSplitting: false`.** The card is one file; a dashboard resource can't load a second chunk the bundler decided on. The editor's dynamic import is inlined by it.
 - **`emptyOutDir: false`.** Vite empties the output directory before each build by default, and `www/` sits inside the integration package.
+- **`plugins` runs `scripts/strip-css-comments.mjs` in production builds.** A minifier only minifies JavaScript, and a Lit `css` template's contents are string data, so without it every CSS comment and its indentation ship to users. It is the portfolio's canonical copy, byte for byte (don't edit it here), with its types in `scripts/strip-css-comments.d.mts` and its test in `src/strip-css-comments.test.ts`; it stays off under `npm run dev` and `vp test`. `.gitignore` re-includes both files by name, which only works under `scripts/*`, never `scripts/`.
 - **No `json` option.** `src/localize/localize.ts` namespace-imports the language packs (`import * as de`), which needs Vite's default of named JSON exports; turning them off leaves every lookup empty.
 
 The `vite` override in `package.json` must name the same version as `vite-plus`. It keeps npm from installing upstream Vite next to Vite+'s core. Dependabot bumps `vite-plus` but not the override, and `src/toolchain.test.ts` fails until both match. Bump with `npx --package=vite-plus@<new> vp migrate --no-interactive`, which moves both; `npm install vite-plus@<new>` fails with ERESOLVE.
@@ -129,7 +130,7 @@ Two of these are easy to skip and expensive to skip:
 - `_collapse_domain_cooldown` zeroes the 15 s domain cooldown, or a test that fetches twice sits it out in wall clock. A test of the cooldown arithmetic itself opts out with `@pytest.mark.real_domain_cooldown`.
 - Unknown markers fail the run (`strict_markers`), a hung fixture fails after 15 s, and a `DeprecationWarning` reached through our own code is an error (`pytest.ini` says which libraries are exempt and how to add one).
 
-**Card.** The suites sit beside the sources as `src/**/*.test.ts` and import from `vite-plus/test`, not `vitest`. `helpers.test.ts` runs in plain Node and covers the pure helpers: config defaults, translation lookup, the mode-of-transport tables and the accent-text contrast clamp on hex input. Anything that needs a DOM opts in with a `@vitest-environment happy-dom` line in the file's leading comment: `card.test.ts` mounts the card and the editor (registration, the decorator check, the config contract, the stub config, the empty states, the onward-stops panel, the language handling); `card-render.test.ts` snapshots the rendered markup across header, maps link, the line, direction and walk-time filters, hero, list cap, alerts and the empty states; `editor.test.ts` covers the editor's line chips, per-line rows and `ha-form` wiring (missing-entity warning, label fallback, saving without defaults); `color.test.ts` covers the colour input that needs CSSOM (`rgb()` and rejected values). `grid-cell.test.ts` checks the CSS text of the grid-cell rules, and `toolchain.test.ts` pins the `vite` override named in *Card toolchain*.
+**Card.** The suites sit beside the sources as `src/**/*.test.ts` and import from `vite-plus/test`, not `vitest`. `helpers.test.ts` runs in plain Node and covers the pure helpers: config defaults, translation lookup, the mode-of-transport tables and the accent-text contrast clamp on hex input. Anything that needs a DOM opts in with a `@vitest-environment happy-dom` line in the file's leading comment: `card.test.ts` mounts the card and the editor (registration, the decorator check, the config contract, the stub config, the empty states, the onward-stops panel, the language handling); `card-render.test.ts` snapshots the rendered markup across header, maps link, the line, direction and walk-time filters, hero, list cap, alerts and the empty states; `editor.test.ts` covers the editor's line chips, per-line rows and `ha-form` wiring (missing-entity warning, label fallback, saving without defaults); `color.test.ts` covers the colour input that needs CSSOM (`rgb()` and rejected values); `version-banner.test.ts` covers the portfolio's version banner and its reload. `grid-cell.test.ts` checks the CSS text of the grid-cell rules, and `toolchain.test.ts` pins the `vite` override named in *Card toolchain*.
 
 - The HA components the card and editor host (`ha-card`, `ha-form`, `ha-icon`, `ha-alert`) are deliberately never defined in tests. An undefined element is inert, Lit renders straight through it, and not stubbing them is what keeps this layer free of a test harness.
 - happy-dom lays nothing out and does not convert named or `hsl()` colours to `rgb()` the way a browser does; `color.test.ts` says which inputs it can and cannot cover.
@@ -175,7 +176,7 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 
 Adding or changing a user-visible string means touching four files together: `strings.json`, `translations/en.json`, `translations/de.json`, and `icons.json` for a new entity. hassfest checks the keys in CI, and the German copy uses **du**, never **Sie**.
 
-The card's strings live in `src/localize/languages/{de,en}.json`, with `card` and `editor` namespaces. `src/localize/localize.ts` resolves the language from the card config first, then Home Assistant's, then English; a region suffix is dropped (`de-AT` reads the German pack), a missing key falls back to English, and a key missing there renders as the key name so it shows in development. `helpers.test.ts` covers the lookup.
+The card's strings live in `src/localize/languages/{de,en}.json`, with `common`, `card` and `editor` namespaces. `src/localize/localize.ts` resolves the language from the card config first, then Home Assistant's, then English; a region suffix is dropped (`de-AT` reads the German pack), a missing key falls back to English, and a key missing there renders as the key name so it shows in development. `helpers.test.ts` covers the lookup.
 
 ## Home Assistant conventions
 
@@ -203,7 +204,8 @@ The card's strings live in `src/localize/languages/{de,en}.json`, with `card` an
 | `src/editor.ts` | The `ha-form` editor with its line chips and per-line rows. |
 | `src/config.ts`, `src/departures.ts` | Config defaults and normalisation; countdowns, the line, direction and walk-time filters, the visible alerts and the maps link. |
 | `src/mot.ts`, `src/color.ts` | The mode-of-transport icon and colour tables; the accent-text contrast clamp. |
-| `src/shared-render.ts` | The version banner, the WebSocket version check and cache-wipe reload. |
+| `src/shared-render.ts` | `safeHttpsUri`, the http(s)-only guard for the links the card renders. |
+| `src/version-banner.ts` | The portfolio's version banner, copied byte for byte from the card scaffold (don't edit it here). |
 | `src/localize/` | The card strings. |
 
 ### Adding a card option

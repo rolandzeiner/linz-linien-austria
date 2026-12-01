@@ -1,7 +1,7 @@
 // Linz Linien Austria — Lovelace custom card
 // https://github.com/rolandzeiner/linz-linien-austria
 //
-// Lit 3 + Shadow DOM + Rolldown, single-file HACS bundle.
+// Lit 3 + Shadow DOM, built by Vite+ (`vp build`) into one HACS file.
 
 import { LitElement, html, nothing } from "lit";
 import type { TemplateResult, PropertyValues, CSSResultGroup } from "lit";
@@ -21,14 +21,14 @@ import type {
 import { translate } from "./localize/localize";
 import { motColor, motColorOrDefault, motIcon } from "./mot";
 import { accentTextColor, NEUTRAL_ACCENT_TEXT } from "./color";
-import { checkCardVersionWS, renderVersionBanner } from "./shared-render";
 import { countdownFor, filterDepartures, mapsUrlFor, visibleAlerts } from "./departures";
 import { cardStyles } from "./styles";
 import { normaliseConfig } from "./config";
+import { CARD_VERSION } from "./const";
+import { versionBanner } from "./version-banner";
 
 // Eagerly register the editor so HA can grab it synchronously from
-// `getConfigElement`. With `inlineDynamicImports: true` the editor is
-// already in this bundle.
+// `getConfigElement`.
 import "./editor";
 
 interface WindowWithCustomCards extends Window {
@@ -117,20 +117,12 @@ export class LinzLinienAustriaCard extends LitElement {
   @property({ reflect: true }) public layout?: string;
 
   // Set by HA to true while the card is the live preview in the edit-card
-  // dialog. The reload banner stays out of it: a Reload there throws away
+  // dialog. The version banner stays out of it: a Reload there throws away
   // the edit in progress, and the dashboard behind the dialog shows the
   // banner anyway.
   @property({ type: Boolean }) public preview = false;
 
   @state() private config!: LinzLinienAustriaCardConfig;
-
-  // Reload-banner state — flipped once the WS card-version probe sees
-  // a mismatch between the bundled CARD_VERSION and what HA reports.
-  @state() private _versionMismatch: string | null = null;
-  // Single-fire guard so `render()` doesn't kick a probe on every
-  // hass-tick. Reset on entity change is unnecessary — version drift
-  // is a process-wide property, not per-entity.
-  private _versionCheckDone = false;
 
   // Rows whose onward-stop list is expanded, keyed by `_depKey`. A Set
   // rather than a single id so several rows can stay open at once, and
@@ -177,7 +169,8 @@ export class LinzLinienAustriaCard extends LitElement {
     if (changedProps.has("config")) return true;
     // Lit reflects attributes inside update(), so returning false here in
     // the cycle that changes layout leaves the attribute stale and the
-    // grid-cell selectors in styles.ts never match.
+    // grid-cell selectors in styles.ts never match. `preview` shows or
+    // hides the version banner.
     if (changedProps.has("layout") || changedProps.has("preview")) return true;
     const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
     if (!oldHass) return true;
@@ -241,49 +234,25 @@ export class LinzLinienAustriaCard extends LitElement {
     return typeof (stored ?? this.getGridOptions().rows) === "number";
   }
 
-  /** Lit's textbook one-shot init hook — fires after the first render
-   *  has committed and the shadow DOM is mounted. Doing the WS probe
-   *  here (instead of inline in `render()`) keeps `render()` free of
-   *  side effects and avoids tripping any "render must be pure" guard
-   *  Lit may add in future versions. */
-  protected override firstUpdated(): void {
-    this._maybeRunVersionCheck();
-  }
-
-  /** Subsequent reactive updates may bring `hass` in for the first
-   *  time (HA sometimes mounts the card before assigning hass). Re-try
-   *  the probe on every update until it has fired exactly once. */
-  protected override updated(_changedProps: PropertyValues): void {
-    this._maybeRunVersionCheck();
-  }
-
-  private _maybeRunVersionCheck(): void {
-    if (this._versionCheckDone || !this.hass) return;
-    this._versionCheckDone = true;
-    void checkCardVersionWS(this.hass).then((mismatch) => {
-      // The probe round-trip can outlive the element if the user
-      // navigates away while the WS reply is in flight. Writing to a
-      // disconnected element doesn't crash Lit but does waste a render
-      // pass and tickles the "set-after-disconnect" smell that's hard
-      // to debug if it ever does become a real issue.
-      if (!mismatch || !this.isConnected) return;
-      this._versionMismatch = mismatch;
+  // The portfolio's version banner (src/version-banner.ts), first in every
+  // ha-card but the loading state.
+  private _versionBanner(): TemplateResult | typeof nothing {
+    return versionBanner(this.hass, {
+      domain: "linz_linien_austria",
+      version: CARD_VERSION,
+      name: "Linz Linien Austria",
+      preview: this.preview,
     });
   }
 
   protected override render(): TemplateResult {
-    const ctx = {
-      configLanguage: (this.config as { language?: string } | undefined)?.language,
-      hassLanguage: this.hass?.language,
-    };
-
     if (!this.hass) {
       return html`<ha-card><div class="card-content">…</div></ha-card>`;
     }
 
     if (!this.config.entity) {
       return html`<ha-card>
-        ${renderVersionBanner(this.preview ? null : this._versionMismatch, ctx)}
+        ${this._versionBanner()}
         <div class="card-content empty-state" role="status">
           ${this._t("common.no_entity_picked")}
         </div>
@@ -296,7 +265,7 @@ export class LinzLinienAustriaCard extends LitElement {
       // public API): the entity id is what the user has to go and look up.
       // ha-alert carries role="alert", so no role on the wrapper.
       return html`<ha-card>
-        ${renderVersionBanner(this.preview ? null : this._versionMismatch, ctx)}
+        ${this._versionBanner()}
         <div class="card-content alert-state">
           <ha-alert alert-type="warning">
             ${this._t("common.entity_unavailable", { entity: this.config.entity })}
@@ -350,7 +319,7 @@ export class LinzLinienAustriaCard extends LitElement {
           "fixed-height": this._fixedHeight,
         })}
       >
-        ${renderVersionBanner(this.preview ? null : this._versionMismatch, ctx)}
+        ${this._versionBanner()}
         ${
           this.config.hide_header
             ? nothing
@@ -559,12 +528,8 @@ export class LinzLinienAustriaCard extends LitElement {
    *
    *  Imminent window: when the soonest non-cancelled departure is at
    *  "Jetzt" (cd ≤ 0), include every other departure that is also at
-   *  Jetzt. The window is exactly cd ≤ 0 — this doc claimed cd ≤ 1
-   *  from the commit that introduced the function, but the filter
-   *  below has always been `<= 0`, so a departure one minute out has
-   *  never joined the hero. Widening it to ≤ 1 is a defensible
-   *  product call (two lines a minute apart at Hauptbahnhof, user
-   *  standing at the stop choosing) but it is not what this does.
+   *  Jetzt. The window is exactly cd ≤ 0: a departure one minute out
+   *  doesn't join the hero.
    *  Outside the Jetzt case, fall back to strict tie-only grouping so
    *  a 5-min lead doesn't pull a 6-min entry into the hero (would
    *  overshare for the "next departure" semantic). */
@@ -601,8 +566,7 @@ export class LinzLinienAustriaCard extends LitElement {
     // Lead drives the countdown text + accent + cancellation styling;
     // remaining members each render their own (badge + direction +
     // clock + flags) row as a direct grid child, so tied arrivals share
-    // the block. (`.hero-meta` is gone — see the interleaving note on
-    // the group.map below.)
+    // the block (see the interleaving note on the group.map below).
     const lead = group[0]!;
     const minutes = countdownFor(lead);
     const minutesLabel = lead.is_cancelled
@@ -616,14 +580,9 @@ export class LinzLinienAustriaCard extends LitElement {
     // Clock time is per departure, not per hero. The group exists
     // because its members share a *countdown*, which is rounded to the
     // minute — they do not share a departure time, so two entries at
-    // "Jetzt" can genuinely leave at 10:42 and 10:43. An earlier
-    // version drew the right conclusion from that (one clock must not
-    // speak for two rows) but acted on it by suppressing the clock
-    // whenever `group.length > 1`, which read as the option being
-    // broken at exactly the busy stops it matters at. Giving each entry
-    // its own clock satisfies the same constraint without withholding
-    // anything. Same rule as the list rows for the rest: no clock on a
-    // cancelled trip.
+    // "Jetzt" can genuinely leave at 10:42 and 10:43. One clock must not
+    // speak for two rows, so each entry gets its own. Same rule as the
+    // list rows for the rest: no clock on a cancelled trip.
     const clockFor = (d: Departure): string | null =>
       this.config.show_absolute_time && !d.is_cancelled ? this._clockTimeFor(d) : null;
 
@@ -1133,8 +1092,8 @@ export class LinzLinienAustriaCard extends LitElement {
 
   /** User-configured colour for a given line. Returns `null` when no
    *  override exists, letting downstream code fall back to the
-   *  mode-of-transport default in the stylesheet. Lookup is
-   *  case-insensitive on the line number ("U2" === "u2"). */
+   *  mode-of-transport default in the stylesheet. Looks up the exact
+   *  line first, then the line upper-cased, so a "U2" key matches "u2". */
   private _userLineColor(line: string | undefined): string | null {
     if (!line) return null;
     const overrides = this.config.line_colors ?? {};
@@ -1143,9 +1102,8 @@ export class LinzLinienAustriaCard extends LitElement {
 
   /** Scheme polarity for the accent-as-text tokens (see color.ts).
    *
-   *  Follows HA's own theme rather than light-dark() or
-   *  prefers-color-scheme, both of which read the OS and would pick the
-   *  wrong branch for a dark HA theme on a light-mode desktop. Tri-state
+   *  Follows HA's own theme rather than prefers-color-scheme, which
+   *  reads the OS and would pick the wrong branch for a dark HA theme on a light-mode desktop. Tri-state
    *  on purpose: `undefined` before themes have loaded yields no token,
    *  so the hueless :host fallback stands instead of us guessing a
    *  polarity and flashing the wrong colour on first paint. */
@@ -1216,16 +1174,12 @@ export class LinzLinienAustriaCard extends LitElement {
    *
    *  The integration sets `countdown_rt` whenever it has a realtime
    *  prediction, so in practice this gate and a bare `realtime` check
-   *  agree. It is kept as the gate anyway because the two fields used to
-   *  diverge — `countdown_rt` additionally required a usable `delay`
-   *  (`-9999` is the unknown-sentinel and gets dropped), so a row with
-   *  `realDateTime` and no usable delay left `countdownFor` on the
-   *  scheduled value while the clock read the prediction, and the two
-   *  halves of one readout disagreed by exactly the delay. A browser
-   *  holding a cached card against an older integration can still meet
-   *  that shape, and falling back to `scheduled` is the safe answer
-   *  there: both halves stay wrong together rather than contradicting
-   *  each other on screen.
+   *  agree. It stays the gate for a browser holding a cached card
+   *  against an older integration, whose `countdown_rt` also needed a
+   *  usable `delay` (`-9999` is the unknown-sentinel): a row with a
+   *  prediction and no usable delay there keeps `countdownFor` on the
+   *  scheduled value, and falling back to `scheduled` here keeps both
+   *  halves of the readout in step instead of disagreeing by the delay.
    *
    *  Formatting (and the reason these timestamps are sliced rather than
    *  parsed) lives in `_clockTime`. Null rather than the empty string

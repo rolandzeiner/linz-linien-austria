@@ -5,8 +5,8 @@
 
 /** Single entity in `hass.states`. The attributes bag is open-ended —
  *  the integration's coordinator emits the keys this card reads
- *  (`departures`, `stop_id`, `attribution`, …). */
-export interface HassEntity {
+ *  (`departures`, `stop_id`, `alerts`, …). */
+interface HassEntity {
   state: string;
   attributes: Record<string, unknown> & {
     friendly_name?: string;
@@ -38,7 +38,7 @@ export interface HassEntity {
  *  the user-profile locale; `callWS` powers the card-version probe;
  *  `localize` is HA's own UI translation lookup (the editor reuses it
  *  for built-in field names so we don't carry duplicates); `themes.darkMode`
- *  would drive future adaptive-logo work. Anything beyond these lives
+ *  sets the polarity of the accent-text clamp. Anything beyond these lives
  *  untyped and is read with a cast at the call site. */
 export interface HomeAssistant {
   states: Record<string, HassEntity>;
@@ -54,7 +54,7 @@ export interface HomeAssistant {
 }
 
 /** Marker every card config extends. */
-export interface LovelaceCardConfig {
+interface LovelaceCardConfig {
   type: string;
   [key: string]: unknown;
 }
@@ -97,7 +97,7 @@ interface HaSelectorElement extends HTMLElement {
   required?: boolean;
 }
 
-export interface DeviceSelectorFilter {
+interface DeviceSelectorFilter {
   integration?: string;
   manufacturer?: string;
   model?: string;
@@ -108,7 +108,7 @@ export interface DeviceSelectorFilter {
 // is ORed. Matching is exact, case-sensitive string equality. `device` needs
 // HA 2026.8+ — older frontends ignore the key, so the picker simply narrows
 // less rather than erroring, which is safe under this repo's 2025.1 floor.
-export interface EntitySelectorFilter {
+interface EntitySelectorFilter {
   integration?: string;
   domain?: string | string[];
   device_class?: string | string[];
@@ -120,7 +120,7 @@ export interface EntitySelectorFilter {
 // Filters belong under `filter`. The flat `domain` / `integration` /
 // `device_class` keys are deprecated upstream (LegacyEntitySelector) and are
 // dropped without warning when a `filter` key is present, so never mix them.
-export interface EntitySelectorConfig {
+interface EntitySelectorConfig {
   filter?: EntitySelectorFilter | ReadonlyArray<EntitySelectorFilter>;
   multiple?: boolean;
   reorder?: boolean;
@@ -128,7 +128,7 @@ export interface EntitySelectorConfig {
   exclude_entities?: string[];
 }
 
-export type HASelector =
+type HASelector =
   | { entity: EntitySelectorConfig }
   | { area: { multiple?: boolean } }
   | { device: { integration?: string; multiple?: boolean } }
@@ -154,19 +154,19 @@ export type HASelector =
   | { color_rgb: Record<string, never> }
   | { icon: Record<string, never> };
 
-export interface HaFormBaseSchema {
+interface HaFormBaseSchema {
   name: string;
   required?: boolean;
 }
-export interface HaFormSelectorSchema extends HaFormBaseSchema {
+interface HaFormSelectorSchema extends HaFormBaseSchema {
   selector: HASelector;
 }
-export interface HaFormGridSchema {
+interface HaFormGridSchema {
   type: "grid";
   name: "";
   schema: ReadonlyArray<HaFormSchema>;
 }
-export interface HaFormExpandableSchema {
+interface HaFormExpandableSchema {
   type: "expandable";
   name: string;
   title?: string;
@@ -211,9 +211,9 @@ export interface Departure {
   /** Named bay this departure leaves from, e.g. "Hauptbahnhof
    *  (Kärntnerstraße)". Differs per row at multi-bay stops and is often
    *  the only location cue when `platform` is the unknown-sentinel 0.
-   *  The card surfaces the *next* departure's bay via the sensor's
-   *  `next_stop_bay` attribute for templates; it is not drawn on the
-   *  per-row card layout. */
+   *  The sensor surfaces the *next* departure's bay as its
+   *  `next_stop_bay` attribute for templates; the card doesn't draw it
+   *  per row. */
   stop_bay?: string;
   /** Transport operator, e.g. "Linz Linien GmbH". Distinguishes
    *  municipal service from ÖBB rail at shared stops. Template-facing
@@ -257,15 +257,14 @@ export interface AlertInfo {
   created?: string | null;
 }
 
-/** The card config saved into `_config`. `entity` is the only required
- *  field and must point at a `sensor.*_next_departure` entity produced
- *  by this integration. */
+/** The card config saved into `_config`. `entity` points at a
+ *  `sensor.*_next_departure` entity produced by this integration. */
 export interface LinzLinienAustriaCardConfig extends LovelaceCardConfig {
   type: string;
-  /** Sensor entity. Required. */
+  /** Sensor entity. Optional; without it the card shows its empty state. */
   entity?: string;
-  /** Optional override for the card title. Defaults to the entity's
-   *  friendly_name (i.e. the configured stop name). */
+  /** Optional override for the card title. Defaults to the sensor's
+   *  `stop_name`, then its friendly_name. */
   name?: string;
   /** Whether to render the big "next departure" hero block. Defaults true. */
   show_hero?: boolean;
@@ -310,8 +309,9 @@ export interface LinzLinienAustriaCardConfig extends LovelaceCardConfig {
   show_platform?: boolean;
   /** Show the wall-clock departure time alongside the countdown: in
    *  front of it on a list row ("15:44  4 Min"), so the countdown keeps
-   *  the row's right edge, and beside the destination in the hero — not after the hero countdown, which widened its column
-   *  and pushed the badge away from the number it belongs to. A hero
+   *  the row's right edge, and beside the destination in the hero, not after the hero
+   *  countdown, where it would widen the column and push the badge
+   *  away from its number. A hero
    *  holding several departures gives each row its own time, since
    *  they share a rounded countdown but not a departure time. Defaults
    *  off: the countdown alone is the faster read when you are already
@@ -342,11 +342,10 @@ export interface LinzLinienAustriaCardConfig extends LovelaceCardConfig {
    *  accent. Missing entries fall back to the MoT default. */
   line_colors?: Record<string, string>;
   /** Subtle pulse animation on the green "Live" bullet that
-   *  prefixes realtime-corrected times. Defaults true. Set false
-   *  for users who find motion distracting (the prefers-reduced-
-   *  motion catch-all already suppresses it system-side; this is
-   *  the opt-out for users who haven't set the OS preference but
-   *  still want a static dot). */
+   *  prefixes realtime-corrected times. Defaults false: nearly every
+   *  row is realtime, so the pulse never stops, and on a Galaxy Tab A8
+   *  wall tablet it cost +17 points of CPU (measured 2026-11-27). The
+   *  prefers-reduced-motion catch-all suppresses it even when on. */
   pulse_live?: boolean;
   /** Master CSS-animation toggle. Defaults OFF. When on, adds a
    *  one-shot card-mount fade-in plus longer-duration transitions

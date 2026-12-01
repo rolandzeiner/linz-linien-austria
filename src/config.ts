@@ -33,7 +33,7 @@ const DEFAULTS = {
   show_absolute_time: false,
   show_delay_colors: true,
   show_alerts: true,
-  pulse_live: true,
+  pulse_live: false,
   enable_animations: false,
 } as const satisfies Partial<LinzLinienAustriaCardConfig>;
 

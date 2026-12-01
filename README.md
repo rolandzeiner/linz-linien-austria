@@ -137,7 +137,7 @@ Each item in `alerts` carries `info_id`, `title`, `description`, `description_ht
 
 ## Cards
 
-The integration registers the card resource itself. If your dashboards run in YAML mode, add it by hand:
+The integration registers the card resource itself. The card checks its version and shows a reload banner when your browser holds an older copy, so hard-refresh the page after an update. If your dashboards run in YAML mode, add the resource by hand:
 
 ```yaml
 resources:
@@ -167,7 +167,7 @@ entity: sensor.linz_donau_hauptbahnhof_next_departure
 | `show_delay_colors` | `true` | Colour times red when late and blue when early. Cancelled trips stay red. |
 | `show_alerts` | `true` | Show the disruption banner, limited to lines visible on the card. |
 | `hide_header` | `false` | Hide the stop name and icon row. |
-| `pulse_live` | `true` | Pulse the realtime dot. Reduced motion turns it off. |
+| `pulse_live` | `false` | Pulse the realtime dot. Reduced motion turns it off. |
 | `enable_animations` | `false` | Fade the card in and animate colour changes. |
 
 With **Show onward stops** on, select a departure (or press Enter or Space on it) to unfold the rest of its trip.

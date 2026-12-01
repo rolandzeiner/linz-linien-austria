@@ -110,6 +110,7 @@ describe("render", () => {
       { hide_header: true, show_hero: false, pulse_live: false },
     ],
     ["animations on", { enable_animations: true }],
+    ["pulse on", { pulse_live: true }],
     ["alerts off", { show_alerts: false }],
     ["line filter", { lines: [" 17 ", ""] }],
     [
