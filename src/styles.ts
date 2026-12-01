@@ -8,10 +8,6 @@ import { css } from "lit";
  */
 export const cardStyles = css`
   :host {
-    /* color-scheme enables light-dark() and steers forced-colors
-       palette selection (WCAG 1.4.11). HA's active theme drives the
-       resolution; the card just opts in. */
-    color-scheme: light dark;
     display: block;
   }
 
