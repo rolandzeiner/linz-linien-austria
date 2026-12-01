@@ -136,12 +136,9 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
        so the card moves with HA when tokens evolve. Values match
        wiener-linien-austria so a stacked dashboard reads as one
        family. */
-    /* These names were wrong until v0.7.2 and nothing complained: var()
-       on a token HA does not define is not an error, it just resolves to
-       the fallback. So the card ran entirely on its own literals while
-       looking theme-aware — which is how --ha-spacing-3 came to mean
-       14px on one line and 12px on the next, and --ha-spacing-2 meant
-       8px in one place and 10px in another.
+    /* A wrong token name fails silently: var() on a token HA doesn't
+       define resolves to the fallback, so the card runs on its own
+       literals while looking theme-aware.
 
        Verified against the frontend's src/resources/theme/core.globals.ts:
          --ha-space-N          4px grid, 1…20   (was --ha-spacing-N)
@@ -165,9 +162,8 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
     --linz-pad-y:     var(--ha-space-3, 12px);
     --linz-row-gap:   var(--ha-space-3, 12px);
     --linz-tile-size: 40px;
-    /* Hero countdown size — bumped at wide widths, scaled down at
-       cramped widths via the container queries at the bottom of this
-       stylesheet. Matches the wiener-linien-card responsive pattern. */
+    /* Hero countdown size — scaled down below 360 px by the container
+       query at the bottom of this stylesheet. Matches the wiener-linien-card responsive pattern. */
     --linz-metric-size: 2.75rem;
   }
 
@@ -518,8 +514,8 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
     flex-shrink: 0;
   }
 
-  /* Departures list — 6 px vertical padding, hairline divider, no
-     border on last child. Inside the same horizontal padding as the
+  /* Departures list — rows with 6 px vertical padding, hairline
+     divider, no border on last child. Inside the same horizontal padding as the
      header so badges align with the icon-tile. */
   .departures {
     list-style: none;
@@ -680,7 +676,7 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
     white-space: nowrap;
     border: 0;
   }
-  /* Trailing platform marker — small, muted, monospace digits so
+  /* Trailing platform marker — small, muted, tabular digits so
      "Steig 7" / "Steig 12" line up visually across rows. */
   .row-platform {
     font-size: 0.7rem;
@@ -695,9 +691,6 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
       transparent
     );
   }
-  /* Chevron toggle for the onward-stop panel. 40px square meets the
-     WCAG 2.5.8 target minimum even though the glyph is 20px, and the
-     negative margin keeps it from pushing the time column around. */
   /* Decorative chevron. One icon that rotates on expand rather than
      swapping mdi:chevron-down for mdi:chevron-up — a swap can't be
      transitioned, and the rotation reads as the row opening. */
@@ -849,9 +842,8 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
   }
   /* Realtime cue — leading green bullet on the time cell. Pairs with
      the green colour to satisfy WCAG 1.4.1 (use of colour) without
-     adding visual weight. aria-hidden on the pseudo-element is implicit
-     since ::before content isn't read by screen readers; the row's
-     existing aria-label already says "live" when realtime. */
+     adding visual weight. An expandable row's aria-label stands in for
+     its content; on a plain row a screen reader may read the bullet. */
   .row-rt .row-time::before {
     content: "•";
     color: var(--linz-rt);
@@ -1093,7 +1085,7 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
     font-size: 0.7rem;
   }
 
-  /* Line badge — compact pill, accent-tinted, FIXED width so 1-digit
+  /* Line badge — compact, accent-filled, FIXED width so 1-digit
      ("2"), 2-digit ("45"), and 3-digit ("191") line numbers all occupy
      the same horizontal slot and the row text columns line up. The
      icon is fixed-size; the number column gets centered inside the
@@ -1326,11 +1318,6 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
     flex-direction: column;
     gap: 6px;
   }
-  /* Row layout: badge | walk-group | (1fr spacer) | colour-chip | clear.
-     Walk group is fixed-width and visually one unit (no internal gap).
-     Spacer (1fr) absorbs slack so the colour chip sits flush at the
-     right edge regardless of badge width. The clear button collapses
-     to a small × that doesn't dominate the row. */
   .per-line-row {
     display: grid;
     /* badge | walk | direction | colour | clear. The colour takes the
@@ -1466,13 +1453,10 @@ if(super(e),e.type!==L.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Er
     outline-offset: -2px;
   }
 
-  /* Colour swatch — the control IS the colour. It previously spelled
-     its own hex out in monospace beside a palette icon, which cost
-     about seven characters of row width and told the user something the
-     swatch already shows; the exact value is one click away in the OS
-     picker. The actual
-     <input type="color"> sits invisibly on top so the OS picker opens
-     on click anywhere on the chip. */
+  /* Colour swatch — the control IS the colour; the exact value is one
+     click away in the OS picker. The actual <input type="color"> sits
+     invisibly on top so the picker opens on a click anywhere on the
+     chip. */
   .per-line-color-chip {
     --swatch-color: var(--linz-accent, #f08000);
     position: relative;

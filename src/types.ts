@@ -5,7 +5,7 @@
 
 /** Single entity in `hass.states`. The attributes bag is open-ended —
  *  the integration's coordinator emits the keys this card reads
- *  (`departures`, `stop_id`, `attribution`, …). */
+ *  (`departures`, `stop_id`, `alerts`, …). */
 interface HassEntity {
   state: string;
   attributes: Record<string, unknown> & {
@@ -38,7 +38,7 @@ interface HassEntity {
  *  the user-profile locale; `callWS` powers the card-version probe;
  *  `localize` is HA's own UI translation lookup (the editor reuses it
  *  for built-in field names so we don't carry duplicates); `themes.darkMode`
- *  would drive future adaptive-logo work. Anything beyond these lives
+ *  sets the polarity of the accent-text clamp. Anything beyond these lives
  *  untyped and is read with a cast at the call site. */
 export interface HomeAssistant {
   states: Record<string, HassEntity>;
@@ -211,9 +211,9 @@ export interface Departure {
   /** Named bay this departure leaves from, e.g. "Hauptbahnhof
    *  (Kärntnerstraße)". Differs per row at multi-bay stops and is often
    *  the only location cue when `platform` is the unknown-sentinel 0.
-   *  The card surfaces the *next* departure's bay via the sensor's
-   *  `next_stop_bay` attribute for templates; it is not drawn on the
-   *  per-row card layout. */
+   *  The sensor surfaces the *next* departure's bay as its
+   *  `next_stop_bay` attribute for templates; the card doesn't draw it
+   *  per row. */
   stop_bay?: string;
   /** Transport operator, e.g. "Linz Linien GmbH". Distinguishes
    *  municipal service from ÖBB rail at shared stops. Template-facing
@@ -257,15 +257,14 @@ export interface AlertInfo {
   created?: string | null;
 }
 
-/** The card config saved into `_config`. `entity` is the only required
- *  field and must point at a `sensor.*_next_departure` entity produced
- *  by this integration. */
+/** The card config saved into `_config`. `entity` points at a
+ *  `sensor.*_next_departure` entity produced by this integration. */
 export interface LinzLinienAustriaCardConfig extends LovelaceCardConfig {
   type: string;
-  /** Sensor entity. Required. */
+  /** Sensor entity. Optional; without it the card shows its empty state. */
   entity?: string;
-  /** Optional override for the card title. Defaults to the entity's
-   *  friendly_name (i.e. the configured stop name). */
+  /** Optional override for the card title. Defaults to the sensor's
+   *  `stop_name`, then its friendly_name. */
   name?: string;
   /** Whether to render the big "next departure" hero block. Defaults true. */
   show_hero?: boolean;
@@ -310,8 +309,9 @@ export interface LinzLinienAustriaCardConfig extends LovelaceCardConfig {
   show_platform?: boolean;
   /** Show the wall-clock departure time alongside the countdown: in
    *  front of it on a list row ("15:44  4 Min"), so the countdown keeps
-   *  the row's right edge, and beside the destination in the hero — not after the hero countdown, which widened its column
-   *  and pushed the badge away from the number it belongs to. A hero
+   *  the row's right edge, and beside the destination in the hero, not after the hero
+   *  countdown, where it would widen the column and push the badge
+   *  away from its number. A hero
    *  holding several departures gives each row its own time, since
    *  they share a rounded countdown but not a departure time. Defaults
    *  off: the countdown alone is the faster read when you are already
