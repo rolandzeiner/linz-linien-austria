@@ -21,10 +21,11 @@ import type {
 import { translate } from "./localize/localize";
 import { motColor, motColorOrDefault, motIcon } from "./mot";
 import { accentTextColor, NEUTRAL_ACCENT_TEXT } from "./color";
-import { checkCardVersionWS, renderVersionBanner } from "./shared-render";
 import { countdownFor, filterDepartures, mapsUrlFor, visibleAlerts } from "./departures";
 import { cardStyles } from "./styles";
 import { normaliseConfig } from "./config";
+import { CARD_VERSION } from "./const";
+import { versionBanner } from "./version-banner";
 
 // Eagerly register the editor so HA can grab it synchronously from
 // `getConfigElement`. With `inlineDynamicImports: true` the editor is
@@ -117,20 +118,12 @@ export class LinzLinienAustriaCard extends LitElement {
   @property({ reflect: true }) public layout?: string;
 
   // Set by HA to true while the card is the live preview in the edit-card
-  // dialog. The reload banner stays out of it: a Reload there throws away
+  // dialog. The version banner stays out of it: a Reload there throws away
   // the edit in progress, and the dashboard behind the dialog shows the
   // banner anyway.
   @property({ type: Boolean }) public preview = false;
 
   @state() private config!: LinzLinienAustriaCardConfig;
-
-  // Reload-banner state — flipped once the WS card-version probe sees
-  // a mismatch between the bundled CARD_VERSION and what HA reports.
-  @state() private _versionMismatch: string | null = null;
-  // Single-fire guard so `render()` doesn't kick a probe on every
-  // hass-tick. Reset on entity change is unnecessary — version drift
-  // is a process-wide property, not per-entity.
-  private _versionCheckDone = false;
 
   // Rows whose onward-stop list is expanded, keyed by `_depKey`. A Set
   // rather than a single id so several rows can stay open at once, and
@@ -241,49 +234,25 @@ export class LinzLinienAustriaCard extends LitElement {
     return typeof (stored ?? this.getGridOptions().rows) === "number";
   }
 
-  /** Lit's textbook one-shot init hook — fires after the first render
-   *  has committed and the shadow DOM is mounted. Doing the WS probe
-   *  here (instead of inline in `render()`) keeps `render()` free of
-   *  side effects and avoids tripping any "render must be pure" guard
-   *  Lit may add in future versions. */
-  protected override firstUpdated(): void {
-    this._maybeRunVersionCheck();
-  }
-
-  /** Subsequent reactive updates may bring `hass` in for the first
-   *  time (HA sometimes mounts the card before assigning hass). Re-try
-   *  the probe on every update until it has fired exactly once. */
-  protected override updated(_changedProps: PropertyValues): void {
-    this._maybeRunVersionCheck();
-  }
-
-  private _maybeRunVersionCheck(): void {
-    if (this._versionCheckDone || !this.hass) return;
-    this._versionCheckDone = true;
-    void checkCardVersionWS(this.hass).then((mismatch) => {
-      // The probe round-trip can outlive the element if the user
-      // navigates away while the WS reply is in flight. Writing to a
-      // disconnected element doesn't crash Lit but does waste a render
-      // pass and tickles the "set-after-disconnect" smell that's hard
-      // to debug if it ever does become a real issue.
-      if (!mismatch || !this.isConnected) return;
-      this._versionMismatch = mismatch;
+  // The portfolio's version banner (src/version-banner.ts), first in every
+  // ha-card but the loading state.
+  private _versionBanner(): TemplateResult | typeof nothing {
+    return versionBanner(this.hass, {
+      domain: "linz_linien_austria",
+      version: CARD_VERSION,
+      name: "Linz Linien Austria",
+      preview: this.preview,
     });
   }
 
   protected override render(): TemplateResult {
-    const ctx = {
-      configLanguage: (this.config as { language?: string } | undefined)?.language,
-      hassLanguage: this.hass?.language,
-    };
-
     if (!this.hass) {
       return html`<ha-card><div class="card-content">…</div></ha-card>`;
     }
 
     if (!this.config.entity) {
       return html`<ha-card>
-        ${renderVersionBanner(this.preview ? null : this._versionMismatch, ctx)}
+        ${this._versionBanner()}
         <div class="card-content empty-state" role="status">
           ${this._t("common.no_entity_picked")}
         </div>
@@ -296,7 +265,7 @@ export class LinzLinienAustriaCard extends LitElement {
       // public API): the entity id is what the user has to go and look up.
       // ha-alert carries role="alert", so no role on the wrapper.
       return html`<ha-card>
-        ${renderVersionBanner(this.preview ? null : this._versionMismatch, ctx)}
+        ${this._versionBanner()}
         <div class="card-content alert-state">
           <ha-alert alert-type="warning">
             ${this._t("common.entity_unavailable", { entity: this.config.entity })}
@@ -350,7 +319,7 @@ export class LinzLinienAustriaCard extends LitElement {
           "fixed-height": this._fixedHeight,
         })}
       >
-        ${renderVersionBanner(this.preview ? null : this._versionMismatch, ctx)}
+        ${this._versionBanner()}
         ${
           this.config.hide_header
             ? nothing
