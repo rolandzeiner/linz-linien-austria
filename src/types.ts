@@ -6,7 +6,7 @@
 /** Single entity in `hass.states`. The attributes bag is open-ended —
  *  the integration's coordinator emits the keys this card reads
  *  (`departures`, `stop_id`, `attribution`, …). */
-export interface HassEntity {
+interface HassEntity {
   state: string;
   attributes: Record<string, unknown> & {
     friendly_name?: string;
@@ -54,7 +54,7 @@ export interface HomeAssistant {
 }
 
 /** Marker every card config extends. */
-export interface LovelaceCardConfig {
+interface LovelaceCardConfig {
   type: string;
   [key: string]: unknown;
 }
@@ -97,7 +97,7 @@ interface HaSelectorElement extends HTMLElement {
   required?: boolean;
 }
 
-export interface DeviceSelectorFilter {
+interface DeviceSelectorFilter {
   integration?: string;
   manufacturer?: string;
   model?: string;
@@ -108,7 +108,7 @@ export interface DeviceSelectorFilter {
 // is ORed. Matching is exact, case-sensitive string equality. `device` needs
 // HA 2026.8+ — older frontends ignore the key, so the picker simply narrows
 // less rather than erroring, which is safe under this repo's 2025.1 floor.
-export interface EntitySelectorFilter {
+interface EntitySelectorFilter {
   integration?: string;
   domain?: string | string[];
   device_class?: string | string[];
@@ -120,7 +120,7 @@ export interface EntitySelectorFilter {
 // Filters belong under `filter`. The flat `domain` / `integration` /
 // `device_class` keys are deprecated upstream (LegacyEntitySelector) and are
 // dropped without warning when a `filter` key is present, so never mix them.
-export interface EntitySelectorConfig {
+interface EntitySelectorConfig {
   filter?: EntitySelectorFilter | ReadonlyArray<EntitySelectorFilter>;
   multiple?: boolean;
   reorder?: boolean;
@@ -128,7 +128,7 @@ export interface EntitySelectorConfig {
   exclude_entities?: string[];
 }
 
-export type HASelector =
+type HASelector =
   | { entity: EntitySelectorConfig }
   | { area: { multiple?: boolean } }
   | { device: { integration?: string; multiple?: boolean } }
@@ -154,19 +154,19 @@ export type HASelector =
   | { color_rgb: Record<string, never> }
   | { icon: Record<string, never> };
 
-export interface HaFormBaseSchema {
+interface HaFormBaseSchema {
   name: string;
   required?: boolean;
 }
-export interface HaFormSelectorSchema extends HaFormBaseSchema {
+interface HaFormSelectorSchema extends HaFormBaseSchema {
   selector: HASelector;
 }
-export interface HaFormGridSchema {
+interface HaFormGridSchema {
   type: "grid";
   name: "";
   schema: ReadonlyArray<HaFormSchema>;
 }
-export interface HaFormExpandableSchema {
+interface HaFormExpandableSchema {
   type: "expandable";
   name: string;
   title?: string;
