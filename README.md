@@ -137,7 +137,7 @@ Each item in `alerts` carries `info_id`, `title`, `description`, `description_ht
 
 ## Cards
 
-The integration registers the card resource itself. If your dashboards run in YAML mode, add it by hand:
+The integration registers the card resource itself. The card checks its version and shows a reload banner when your browser holds an older copy, so hard-refresh the page after an update. If your dashboards run in YAML mode, add the resource by hand:
 
 ```yaml
 resources:
