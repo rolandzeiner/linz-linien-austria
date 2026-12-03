@@ -4,6 +4,7 @@
     "entity_unavailable": "Entität nicht verfügbar: {entity}"
   },
   "card": {
+    "loading": "Abfahrten werden geladen …",
     "no_departures": "Keine kommenden Abfahrten.",
     "no_matches_for_filter": "Keine kommenden Abfahrten passen zum Filter.",
     "unreachable": "Keine Verbindung zur LINZ AG LINIEN",

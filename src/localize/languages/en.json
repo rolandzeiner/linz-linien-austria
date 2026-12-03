@@ -4,6 +4,7 @@
     "entity_unavailable": "Entity not available: {entity}"
   },
   "card": {
+    "loading": "Loading departures…",
     "no_departures": "No upcoming departures.",
     "no_matches_for_filter": "No upcoming departures match the filter.",
     "unreachable": "Can't reach LINZ AG LINIEN",
