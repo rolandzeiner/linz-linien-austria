@@ -80,7 +80,7 @@ rules:
   test-coverage:
     status: done
     comment: >-
-      244 tests at 97 percent (gate 95). Config flow (search, pick,
+      248 tests at 97 percent (gate 95). Config flow (search, pick,
       probe failure, duplicate abort, reconfigure, options incl. the
       roster-backed line picker), coordinator (backoff, cooldown,
       rate-limit, line filter and its headsign-change regression,
