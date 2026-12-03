@@ -179,15 +179,33 @@ async def async_setup_entry(
     domain_data = hass.data.setdefault(DOMAIN, {})
 
     coordinator = LinzLinienAustriaCoordinator(hass, entry)
-    # HA auto-invokes coordinator._async_setup() inside this call before the
-    # first fetch; raises ConfigEntryNotReady on fetch failure.
+
+    # While Home Assistant is still starting, the first poll is NOT awaited.
+    # Every poll takes a slot in the 15 s domain cooldown, so with N stops
+    # the last entry's first refresh only returns after (N - 1) × 15 s —
+    # and HA's bootstrap waits for every entry, so four stops held the
+    # whole startup for ~45 s. Deferred, the entities appear at once (with
+    # no departures yet) and fill in as the queue drains; the requests are
+    # the same, in the same order, just no longer on the boot path.
     #
-    # Bootstrap the entry-count + alerts task ONLY after first_refresh
-    # succeeds. If the very first refresh raises ConfigEntryNotReady, HA
-    # never calls async_unload_entry, so any work we did here would never
-    # be undone — the counter would drift up on every retry and the alerts
-    # task would never stop on the last entry's failure cascade.
-    await coordinator.async_config_entry_first_refresh()
+    # Outside startup (adding a stop, an options-save reload, a retry) the
+    # awaited first refresh stays: there is no queue to speak of, and its
+    # ConfigEntryNotReady is the user's feedback that the stop is
+    # unreachable right now.
+    defer_first_refresh = hass.state is not CoreState.running
+
+    if not defer_first_refresh:
+        # HA auto-invokes coordinator._async_setup() inside this call before
+        # the first fetch; raises ConfigEntryNotReady on fetch failure.
+        #
+        # Bootstrap the entry-count + alerts task ONLY after first_refresh
+        # succeeds. If the very first refresh raises ConfigEntryNotReady, HA
+        # never calls async_unload_entry, so any work we did here would never
+        # be undone — the counter would drift up on every retry and the
+        # alerts task would never stop on the last entry's failure cascade.
+        # The deferred path cannot raise here, so setup always succeeds and
+        # unload always runs: the counter stays balanced there too.
+        await coordinator.async_config_entry_first_refresh()
 
     # Domain-wide alerts refresh — start lazily when the first entry
     # comes up. The initial fetch is deliberately NOT awaited. Alerts
@@ -241,6 +259,18 @@ async def async_setup_entry(
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+
+    if defer_first_refresh:
+        # After the platforms, so the sensor is already listening and the
+        # coordinator keeps polling from here on. A failure is an ordinary
+        # failed tick (unavailable sensor, backoff), not a setup retry.
+        # Background task so unload cancels a poll still waiting in the
+        # cooldown queue instead of blocking on it.
+        entry.async_create_background_task(
+            hass,
+            coordinator.async_refresh(),
+            f"{DOMAIN}_first_refresh_{entry.entry_id}",
+        )
     return True
 
 
