@@ -246,11 +246,6 @@ async def async_setup_entry(
         async_start_alerts_refresh(hass)
     domain_data[ENTRY_COUNT_KEY] = (domain_data.get(ENTRY_COUNT_KEY) or 0) + 1
 
-    # Register teardown only after first_refresh succeeded — running it on a
-    # half-initialised coordinator that raised ConfigEntryNotReady leaks
-    # listeners.
-    entry.async_on_unload(coordinator.async_teardown)
-
     entry.runtime_data = coordinator
 
     # Register a device explicitly so the Devices panel shows the entry
