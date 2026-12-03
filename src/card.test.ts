@@ -180,7 +180,7 @@ describe("empty states", () => {
           "sensor.hbf": {
             entity_id: "sensor.hbf",
             state: "unknown",
-            attributes: { stop_name: "Linz Hauptbahnhof", departures: [] },
+            attributes: { stop_id: "60501160", stop_name: "Linz Hauptbahnhof", departures: [] },
           },
         }),
       );
@@ -188,6 +188,25 @@ describe("empty states", () => {
       expect(text(el)).not.toContain("Can't reach");
     },
   );
+
+  // After a restart each stop's first poll waits its turn in the 15 s
+  // cooldown. Until it lands the sensor is `unknown` with a null `stop_id`,
+  // the attributes it writes with no data, and the card mustn't call the
+  // stop empty.
+  it("says it is loading until the sensor's first poll lands", async () => {
+    const el = await mount(
+      { entity: "sensor.hbf" },
+      hass({
+        "sensor.hbf": {
+          entity_id: "sensor.hbf",
+          state: "unknown",
+          attributes: { stop_id: null, stop_name: null, departures: [], departures_count: 0 },
+        },
+      }),
+    );
+    expect(text(el)).toContain("Loading departures…");
+    expect(text(el)).not.toContain("No upcoming departures");
+  });
 
   it("follows the card's language over Home Assistant's", async () => {
     const el = await mount({ language: "de" }, hass());

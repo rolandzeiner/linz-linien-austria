@@ -355,9 +355,11 @@ export class LinzLinienAustriaCard extends LitElement {
                   nothing
                 : this._renderList(
                     departures,
-                    anyFilterActive && allDepartures.length > 0
-                      ? "card.no_matches_for_filter"
-                      : "card.no_departures",
+                    this._emptyKey(
+                      stateObj.state,
+                      stateObj.attributes.stop_id,
+                      anyFilterActive && allDepartures.length > 0,
+                    ),
                   )
         }
         <div class="foot">
@@ -436,6 +438,16 @@ export class LinzLinienAustriaCard extends LitElement {
   }
 
   /** The departure list, or its one empty row. */
+  /** What an empty departure list says. `unknown` with a null `stop_id`
+   *  means no poll has landed yet: after a restart each stop's first poll
+   *  waits its turn in the integration's 15 s cooldown, and "No upcoming
+   *  departures" would be a claim about the stop the card can't make yet.
+   *  `== null` also covers a sensor that doesn't write the key. */
+  private _emptyKey(entityState: string, stopId: unknown, filtered: boolean): string {
+    if (entityState === "unknown" && stopId == null) return "card.loading";
+    return filtered ? "card.no_matches_for_filter" : "card.no_departures";
+  }
+
   private _renderList(departures: Departure[], emptyKey: string): TemplateResult {
     return html`<ul class="departures" role="list">
                 ${

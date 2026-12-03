@@ -744,39 +744,6 @@ def test_line_dir_key_format() -> None:
 
 
 # ---------------------------------------------------------------------
-# Teardown — async_teardown is safe when no listeners are registered
-# ---------------------------------------------------------------------
-
-
-async def test_teardown_is_safe_when_empty(hass: HomeAssistant) -> None:
-    entry = _make_entry()
-    entry.add_to_hass(hass)
-    coordinator = LinzLinienAustriaCoordinator(hass, entry)
-    coordinator.async_teardown()  # must not raise
-    assert coordinator._unsub == []
-
-
-async def test_teardown_invokes_registered_unsubs(hass: HomeAssistant) -> None:
-    """Each callback in `_unsub` is invoked exactly once and the list cleared."""
-    entry = _make_entry()
-    entry.add_to_hass(hass)
-    coordinator = LinzLinienAustriaCoordinator(hass, entry)
-
-    calls = {"a": 0, "b": 0}
-
-    def _unsub_a() -> None:
-        calls["a"] += 1
-
-    def _unsub_b() -> None:
-        calls["b"] += 1
-
-    coordinator._unsub.extend([_unsub_a, _unsub_b])
-    coordinator.async_teardown()
-    assert calls == {"a": 1, "b": 1}
-    assert coordinator._unsub == []
-
-
-# ---------------------------------------------------------------------
 # lines_at_stop from the upstream roster — feeds the card editor's picker
 # ---------------------------------------------------------------------
 

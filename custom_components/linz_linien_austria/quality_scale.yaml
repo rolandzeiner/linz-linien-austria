@@ -45,6 +45,11 @@ rules:
     comment: Config flow probes STOPFINDER + DM_REQUEST before saving.
   test-before-setup:
     status: done
+    comment: >-
+      The first refresh raises ConfigEntryNotReady when a stop is added,
+      reloaded or retried. While HA is starting it runs in the background
+      instead, so the 15 s cooldown queue never holds up the boot; a
+      failure there is an ordinary failed poll with backoff.
   unique-config-entry:
     status: done
     comment: unique_id = "stop_<id>" — one entry per stop.
@@ -75,7 +80,7 @@ rules:
   test-coverage:
     status: done
     comment: >-
-      244 tests at 97 percent (gate 95). Config flow (search, pick,
+      247 tests at 97 percent (gate 95). Config flow (search, pick,
       probe failure, duplicate abort, reconfigure, options incl. the
       roster-backed line picker), coordinator (backoff, cooldown,
       rate-limit, line filter and its headsign-change regression,

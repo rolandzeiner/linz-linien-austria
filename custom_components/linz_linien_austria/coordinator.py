@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.debounce import Debouncer
@@ -86,7 +85,6 @@ class LinzLinienAustriaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ir.async_get(hass).async_get_issue(DOMAIN, f"rate_limited_{entry.entry_id}")
             is not None
         )
-        self._unsub: list[Callable[[], None]] = []
 
         # Exponential-backoff bookkeeping for sustained API outages.
         # ``self._normal_interval`` is the immutable user-configured
@@ -116,13 +114,6 @@ class LinzLinienAustriaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 immediate=False,
             ),
         )
-
-    @callback
-    def async_teardown(self) -> None:
-        """Cancel all listeners on unload."""
-        for unsub in self._unsub:
-            unsub()
-        self._unsub.clear()
 
     # ------------------------------------------------------------------
     # Properties surfaced to the sensor platform and diagnostics

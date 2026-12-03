@@ -265,7 +265,7 @@ line_colors:
 
 - **"Could not reach LINZ AG LINIEN" during setup.** The service sometimes fails during maintenance. Try again in a minute; if it persists, check that Home Assistant can reach `https://www.linzag.at/static`.
 - **Repairs shows "Linz Linien Austria rate limit hit".** Too many entries poll too often. Raise the polling interval or remove stops you don't need. The issue clears after the next successful poll.
-- **Sensors appear one after another after a restart.** Each stop's first poll waits its turn behind the shared 15-second cooldown, so the third stop lands about 30 seconds in. Only the first round is staggered.
+- **Departures fill in one stop after another after a restart.** Each stop's first poll waits its turn behind the shared 15-second cooldown, so the third stop's departures arrive about 30 seconds in, and until then its card says they are loading. Only the first round is staggered, and Home Assistant doesn't wait for it to finish starting.
 - **The card shows "Can't reach LINZ AG LINIEN".** The last poll failed, or none has worked since Home Assistant started. If **Settings → Repairs** has the outage issue, the fault is upstream and departures return on their own. If not, check your Home Assistant host's internet connection.
 - **The card shows fewer rows than `max_departures`.** Card filters remove rows before the limit applies, and the sensor holds only what **Departures to fetch** asked for. Raise **Departures to fetch**.
 - **The direction filter still shows the other direction.** Those rows carry no direction code (replacement services). The filter is per line: a direction set on the 2 doesn't affect the 46.

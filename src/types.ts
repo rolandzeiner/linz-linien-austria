@@ -12,10 +12,11 @@ interface HassEntity {
     friendly_name?: string;
     attribution?: string;
     departures?: unknown;
-    stop_id?: string | number;
+    /** `null` until the sensor's first poll lands, like `stop_name`. */
+    stop_id?: string | number | null;
     /** Canonical stop label from the EFA upstream — used for the card
      *  title and the Google Maps query. */
-    stop_name?: string;
+    stop_name?: string | null;
     alerts?: unknown;
     /** Every line the current timetable runs through this stop, from the
      *  upstream's own roster (`servingLines`). Surfaced so the card
