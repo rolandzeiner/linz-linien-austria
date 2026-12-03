@@ -162,7 +162,7 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 
 | Package | Pin | Why |
 |---|---|---|
-| `ruff`, `mypy` | exact, `requirements_test.txt` | CI runs nightly; a floating linter turns the build red with no code change. The `rev:` in `.pre-commit-config.yaml` must match; check both tools when bumping either. |
+| `ruff`, `mypy` | exact, `requirements_test.txt` | CI runs nightly; a floating linter turns the build red with no code change. The ruff `rev:` in `.pre-commit-config.yaml` must match; the mypy hook runs `.venv/bin/mypy`, so it follows the pin by itself. |
 | `pytest-homeassistant-custom-component` | `>=` floor with a `<` cap | it tracks HA core; pinning it would freeze the HA version tested against |
 | `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override names the same version |
 | `happy-dom` | exact | it decides what the DOM suites see; the siblings keep one version |
