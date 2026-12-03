@@ -395,3 +395,45 @@ async def test_startup_failed_first_refresh_is_a_failed_tick(
         await hass.async_block_till_done()
     assert hass.data[DOMAIN][ENTRY_COUNT_KEY] == 0
     hass.set_state(CoreState.running)
+
+
+async def test_startup_first_poll_goes_before_the_alerts_fetch(
+    hass: HomeAssistant,
+) -> None:
+    """At boot the first entry's alerts fetch waits for its first poll.
+
+    Both take a slot in the 15 s domain cooldown. Started during setup,
+    the alerts fetch took the first slot and every stop's first
+    departures came 15 s late.
+    """
+    calls: list[str] = []
+
+    async def _departures(*_args: object, **_kwargs: object) -> object:
+        calls.append("departures")
+        return _parse_dm(EXAMPLE_DM_RESPONSE)
+
+    async def _alerts(_hass: HomeAssistant) -> bool:
+        calls.append("alerts")
+        return True
+
+    hass.set_state(CoreState.starting)
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+
+    with (
+        patch(
+            "custom_components.linz_linien_austria.coordinator.fetch_departures",
+            side_effect=_departures,
+        ),
+        patch(
+            "custom_components.linz_linien_austria.async_refresh_alerts",
+            side_effect=_alerts,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert calls == ["departures", "alerts"]
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+    hass.set_state(CoreState.running)

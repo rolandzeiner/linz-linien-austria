@@ -230,10 +230,17 @@ async def async_setup_entry(
     # unpopulated cache as "no alerts". The trade is that the first
     # poll's attributes can carry an empty `alerts` list until that
     # fetch lands.
-    if not domain_data.get(ENTRY_COUNT_KEY):
-        entry.async_create_background_task(
-            hass, async_refresh_alerts(hass), f"{DOMAIN}_initial_alerts"
-        )
+    #
+    # While HA is starting the fetch waits for this entry's deferred first
+    # poll instead (`_async_deferred_first_refresh`). Started here, it took
+    # the first cooldown slot and every stop's first departures came 15 s
+    # late.
+    first_entry = not domain_data.get(ENTRY_COUNT_KEY)
+    if first_entry:
+        if not defer_first_refresh:
+            entry.async_create_background_task(
+                hass, async_refresh_alerts(hass), f"{DOMAIN}_initial_alerts"
+            )
         async_start_alerts_refresh(hass)
     domain_data[ENTRY_COUNT_KEY] = (domain_data.get(ENTRY_COUNT_KEY) or 0) + 1
 
@@ -268,10 +275,29 @@ async def async_setup_entry(
         # cooldown queue instead of blocking on it.
         entry.async_create_background_task(
             hass,
-            coordinator.async_refresh(),
+            _async_deferred_first_refresh(hass, coordinator, with_alerts=first_entry),
             f"{DOMAIN}_first_refresh_{entry.entry_id}",
         )
     return True
+
+
+async def _async_deferred_first_refresh(
+    hass: HomeAssistant,
+    coordinator: LinzLinienAustriaCoordinator,
+    *,
+    with_alerts: bool,
+) -> None:
+    """Run a boot-time first poll, then the first entry's alerts fetch.
+
+    Alerts are decoration and must never hold up departures. Queued behind
+    this poll, the alerts fetch usually lands behind the other stops
+    setting up alongside too, the order the awaited first refresh gave.
+    `async_refresh` handles its own failures, so the alerts fetch runs
+    either way.
+    """
+    await coordinator.async_refresh()
+    if with_alerts:
+        await async_refresh_alerts(hass)
 
 
 async def _async_reload_entry(
