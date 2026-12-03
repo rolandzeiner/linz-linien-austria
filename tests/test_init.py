@@ -19,7 +19,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -296,3 +296,102 @@ async def test_setup_does_not_wait_on_the_alerts_fetch(hass: HomeAssistant) -> N
         # the never-set Event outlives the test.
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
+
+
+async def test_startup_does_not_wait_on_the_first_refresh(
+    hass: HomeAssistant,
+) -> None:
+    """During HA startup the first poll must not hold up setup.
+
+    Every poll takes a slot in the 15 s domain cooldown, so with four
+    stops the last entry's awaited first refresh returned ~45 s into the
+    boot, and HA's bootstrap waited on it. While starting, setup now
+    publishes the entity at once and polls in the background.
+
+    The stalled fetch is what makes this a real assertion: on the
+    awaited version setup never returns and the entity never exists.
+    """
+    never = asyncio.Event()
+
+    async def _stalled(*_args: object, **_kwargs: object) -> None:
+        await never.wait()
+
+    hass.set_state(CoreState.starting)
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.linz_linien_austria.coordinator.fetch_departures",
+        side_effect=_stalled,
+    ):
+        assert await asyncio.wait_for(
+            hass.config_entries.async_setup(entry.entry_id), timeout=5
+        )
+        assert entry.state is ConfigEntryState.LOADED
+        state = hass.states.get("sensor.linz_donau_hauptbahnhof_next_departure")
+        assert state is not None
+        assert state.state == "unknown"
+
+        # Unload cancels the poll still waiting on the stalled fetch.
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+    hass.set_state(CoreState.running)
+
+
+async def test_startup_deferred_refresh_fills_the_sensor(
+    hass: HomeAssistant,
+) -> None:
+    """The background first poll lands in the already-published sensor."""
+    hass.set_state(CoreState.starting)
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.linz_linien_austria.coordinator.fetch_departures",
+        new_callable=AsyncMock,
+        return_value=_parse_dm(EXAMPLE_DM_RESPONSE),
+    ) as fetch:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert fetch.await_count == 1
+        state = hass.states.get("sensor.linz_donau_hauptbahnhof_next_departure")
+        assert state is not None
+        assert state.attributes["departures_count"] > 0
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+    hass.set_state(CoreState.running)
+
+
+async def test_startup_failed_first_refresh_is_a_failed_tick(
+    hass: HomeAssistant,
+) -> None:
+    """A deferred first poll that fails leaves the entry loaded.
+
+    It cannot raise ConfigEntryNotReady any more, so it must behave like
+    any other failed poll: entry LOADED, sensor unavailable, and the
+    entry counter balanced by the unload that now always follows.
+    """
+    hass.set_state(CoreState.starting)
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.linz_linien_austria.coordinator.fetch_departures",
+        new_callable=AsyncMock,
+        side_effect=EfaTimeoutError("boom"),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert entry.state is ConfigEntryState.LOADED
+        state = hass.states.get("sensor.linz_donau_hauptbahnhof_next_departure")
+        assert state is not None
+        assert state.state == "unavailable"
+        assert hass.data[DOMAIN][ENTRY_COUNT_KEY] == 1
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+    assert hass.data[DOMAIN][ENTRY_COUNT_KEY] == 0
+    hass.set_state(CoreState.running)
