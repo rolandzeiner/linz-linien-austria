@@ -17,6 +17,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
@@ -246,6 +247,19 @@ class LinzLinienAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"stop_name": self._selected_stop["name"]},
         )
 
+    def _save_and_abort(self, entry: ConfigEntry, **changes: Any) -> ConfigFlowResult:
+        """Write the entry and end the flow; the entry is reloaded exactly once.
+
+        A loaded entry has the update listener from __init__.py, which reloads
+        on this write; a reloading abort next to it would reload twice. An
+        entry whose setup failed has no listener, so the flow reloads it here:
+        otherwise it says "successful" and the entry stays dead until the next
+        restart.
+        """
+        if entry.state is ConfigEntryState.LOADED:
+            return self.async_update_and_abort(entry, **changes)
+        return self.async_update_reload_and_abort(entry, **changes)
+
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -274,9 +288,7 @@ class LinzLinienAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
                 for key, value in entry.options.items()
                 if key not in _RECONFIGURE_KEYS
             }
-            return self.async_update_and_abort(
-                entry, data=new_data, options=new_options
-            )
+            return self._save_and_abort(entry, data=new_data, options=new_options)
 
         # Prefill from the merged view, the same values the entities use.
         return self.async_show_form(
