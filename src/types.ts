@@ -108,7 +108,7 @@ interface DeviceSelectorFilter {
 // Entity picker filter. Keys inside one object are ANDed; a list of objects
 // is ORed. Matching is exact, case-sensitive string equality. `device` needs
 // HA 2026.8+ — older frontends ignore the key, so the picker simply narrows
-// less rather than erroring, which is safe under this repo's 2025.1 floor.
+// less rather than erroring, which is safe under this repo's HA floor.
 interface EntitySelectorFilter {
   integration?: string;
   domain?: string | string[];
