@@ -5,7 +5,10 @@ abort, the no-results / search-too-short error branches, and the
 reconfigure flow.
 """
 
-from unittest.mock import AsyncMock, patch
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant import config_entries
@@ -13,6 +16,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ConfigEntryNotReady
 
 from custom_components.linz_linien_austria.const import (
     CONF_LIMIT,
@@ -32,6 +36,15 @@ def _patch_search(candidates):
     )
 
 
+def _patch_board(payload=None):
+    """Answer the coordinator's polls, so a setup or a reload succeeds."""
+    return patch(
+        "custom_components.linz_linien_austria.coordinator.fetch_departures",
+        new_callable=AsyncMock,
+        return_value=payload or EMPTY_BOARD,
+    )
+
+
 def _patch_dm(payload):
     return patch(
         "custom_components.linz_linien_austria.config_flow.fetch_departures",
@@ -39,6 +52,12 @@ def _patch_dm(payload):
         return_value=payload,
     )
 
+
+EMPTY_BOARD = {
+    "stop": {"stop_id": "60501720", "name": "Hbf", "place": "Linz"},
+    "served_lines": [],
+    "departures": [],
+}
 
 SAMPLE_CANDIDATES = [
     {"stop_id": "60501720", "name": "Linz/Donau, Hauptbahnhof", "place": "Linz/Donau"},
@@ -179,14 +198,16 @@ async def test_options_flow_allows_lines_filter(hass: HomeAssistant) -> None:
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "init"
 
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {
-            CONF_SCAN_INTERVAL: 90,
-            CONF_LIMIT: 8,
-            CONF_LINES: ["2:H"],
-        },
-    )
+    with _patch_board():
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                CONF_SCAN_INTERVAL: 90,
+                CONF_LIMIT: 8,
+                CONF_LINES: ["2:H"],
+            },
+        )
+        await hass.async_block_till_done()
     assert result["type"] == FlowResultType.CREATE_ENTRY
     refreshed = hass.config_entries.async_get_entry(entry.entry_id)
     assert refreshed is not None
@@ -219,10 +240,12 @@ async def test_reconfigure_updates_settings(hass: HomeAssistant) -> None:
             "entry_id": entry.entry_id,
         },
     )
-    result = await hass.config_entries.flow.async_configure(
-        flow["flow_id"],
-        {CONF_SCAN_INTERVAL: 120, CONF_LIMIT: 6},
-    )
+    with _patch_board():
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"],
+            {CONF_SCAN_INTERVAL: 120, CONF_LIMIT: 6},
+        )
+        await hass.async_block_till_done()
     assert result["type"] == FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
 
@@ -274,9 +297,11 @@ async def test_reconfigure_after_options_save_wins(hass: HomeAssistant) -> None:
     }
     assert defaults[CONF_SCAN_INTERVAL] == 90  # the merged value, not data's 60
 
-    result = await hass.config_entries.flow.async_configure(
-        flow["flow_id"], {CONF_SCAN_INTERVAL: 120, CONF_LIMIT: 6}
-    )
+    with _patch_board():
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {CONF_SCAN_INTERVAL: 120, CONF_LIMIT: 6}
+        )
+        await hass.async_block_till_done()
     assert result["reason"] == "reconfigure_successful"
 
     refreshed = hass.config_entries.async_get_entry(entry.entry_id)
@@ -362,16 +387,7 @@ async def _bootstrap_entry(hass: HomeAssistant, coordinator_payload=None):
     the entry lands in SETUP_RETRY and a later explicit setup call
     raises OperationNotAllowed.
     """
-    payload = coordinator_payload or {
-        "stop": {"stop_id": "60501720", "name": "Hbf", "place": "Linz"},
-        "served_lines": [],
-        "departures": [],
-    }
-    with patch(
-        "custom_components.linz_linien_austria.coordinator.fetch_departures",
-        new_callable=AsyncMock,
-        return_value=payload,
-    ):
+    with _patch_board(coordinator_payload):
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
@@ -390,23 +406,53 @@ async def _bootstrap_entry(hass: HomeAssistant, coordinator_payload=None):
     return hass.config_entries.async_entries(DOMAIN)[0]
 
 
-@pytest.mark.parametrize("setup_failed", [False, True])
-async def test_reconfigure_reloads_once(
-    hass: HomeAssistant, setup_failed: bool
-) -> None:
-    """New settings take effect at once, also when the setup had failed.
-
-    The update listener exists only after a successful setup. A flow that
-    relies on it alone says "successful" while the entry stays dead.
-    """
+async def _entry_in_state(hass: HomeAssistant, setup: dict[str, Any] | None):
+    """A stop entry, loaded or with a setup that then failed."""
     entry = await _bootstrap_entry(hass)
-    if setup_failed:
-        with patch(
-            "custom_components.linz_linien_austria.async_setup_entry",
-            return_value=False,
-        ):
+    if setup is not None:
+        with patch("custom_components.linz_linien_austria.async_setup_entry", **setup):
             await hass.config_entries.async_reload(entry.entry_id)
-        assert entry.state is ConfigEntryState.SETUP_ERROR
+    return entry
+
+
+@contextmanager
+def _count_reloads(hass: HomeAssistant) -> Iterator[MagicMock]:
+    """Let the reload after a save reach a working upstream, and count it."""
+    with (
+        _patch_board(),
+        patch.object(
+            hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+        ) as reload,
+    ):
+        yield reload
+
+
+SETUPS = pytest.mark.parametrize(
+    ("setup", "state"),
+    [
+        (None, ConfigEntryState.LOADED),
+        ({"return_value": False}, ConfigEntryState.SETUP_ERROR),
+        ({"side_effect": ConfigEntryNotReady}, ConfigEntryState.SETUP_RETRY),
+    ],
+)
+
+
+@SETUPS
+@pytest.mark.parametrize("interval", [120, 60])
+async def test_reconfigure_reloads_once(
+    hass: HomeAssistant,
+    setup: dict[str, Any] | None,
+    state: ConfigEntryState,
+    interval: int,
+) -> None:
+    """Saving takes effect at once: a new interval, or the 60 s the entry has.
+
+    The update listener exists only after a successful setup and stays quiet
+    when nothing changed. A flow that relies on it alone says "successful"
+    while the entry stays dead.
+    """
+    entry = await _entry_in_state(hass, setup)
+    assert entry.state is state
 
     flow = await hass.config_entries.flow.async_init(
         DOMAIN,
@@ -415,28 +461,36 @@ async def test_reconfigure_reloads_once(
             "entry_id": entry.entry_id,
         },
     )
-    with (
-        patch(
-            "custom_components.linz_linien_austria.coordinator.fetch_departures",
-            new_callable=AsyncMock,
-            return_value={
-                "stop": {"stop_id": "60501720", "name": "Hbf", "place": "Linz"},
-                "served_lines": [],
-                "departures": [],
-            },
-        ),
-        patch.object(
-            hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
-        ) as reload,
-    ):
+    with _count_reloads(hass) as reload:
         result = await hass.config_entries.flow.async_configure(
-            flow["flow_id"], {CONF_SCAN_INTERVAL: 120, CONF_LIMIT: 6}
+            flow["flow_id"], {CONF_SCAN_INTERVAL: interval, CONF_LIMIT: 12}
         )
         await hass.async_block_till_done()
     assert result["reason"] == "reconfigure_successful"
     assert reload.call_count == 1
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.data[CONF_SCAN_INTERVAL] == 120
+    assert entry.data[CONF_SCAN_INTERVAL] == interval
+
+
+@SETUPS
+async def test_options_reload_once(
+    hass: HomeAssistant, setup: dict[str, Any] | None, state: ConfigEntryState
+) -> None:
+    """Saved options take effect at once, also when the setup had failed."""
+    entry = await _entry_in_state(hass, setup)
+    assert entry.state is state
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    with _count_reloads(hass) as reload:
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"], {CONF_SCAN_INTERVAL: 180, CONF_LIMIT: 6}
+        )
+        await hass.async_block_till_done()
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert reload.call_count == 1
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.options[CONF_SCAN_INTERVAL] == 180
+    assert entry.options[CONF_LIMIT] == 6
 
 
 def _lines_selector_options(result) -> list[dict[str, str]]:
@@ -615,15 +669,17 @@ async def test_stop_sequence_toggled_via_options(hass: HomeAssistant) -> None:
 
     entry = await _bootstrap_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {
-            CONF_SCAN_INTERVAL: 60,
-            CONF_LIMIT: 12,
-            CONF_LINES: [],
-            CONF_SHOW_STOP_SEQUENCE: True,
-        },
-    )
+    with _patch_board():
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                CONF_SCAN_INTERVAL: 60,
+                CONF_LIMIT: 12,
+                CONF_LINES: [],
+                CONF_SHOW_STOP_SEQUENCE: True,
+            },
+        )
+        await hass.async_block_till_done()
     assert result["type"] == FlowResultType.CREATE_ENTRY
     refreshed = hass.config_entries.async_get_entry(entry.entry_id)
     assert refreshed is not None
@@ -645,10 +701,12 @@ async def test_stop_sequence_toggled_via_reconfigure(
             "entry_id": entry.entry_id,
         },
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_SCAN_INTERVAL: 90, CONF_LIMIT: 6, CONF_SHOW_STOP_SEQUENCE: True},
-    )
+    with _patch_board():
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {CONF_SCAN_INTERVAL: 90, CONF_LIMIT: 6, CONF_SHOW_STOP_SEQUENCE: True},
+        )
+        await hass.async_block_till_done()
     assert result["type"] == FlowResultType.ABORT
     refreshed = hass.config_entries.async_get_entry(entry.entry_id)
     assert refreshed is not None

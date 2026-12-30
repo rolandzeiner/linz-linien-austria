@@ -67,7 +67,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
     Card registration runs once per HA process — not per config entry. We
     defer it to ``EVENT_HOMEASSISTANT_STARTED`` if HA is still starting up
-    so the Lovelace resources are loaded by the time we touch them.
+    so Lovelace is set up by the time we touch its resources.
     """
     hass.data.setdefault(DOMAIN, {})
 
@@ -304,7 +304,12 @@ async def _async_deferred_first_refresh(
 async def _async_reload_entry(
     hass: HomeAssistant, entry: LinzLinienAustriaConfigEntry
 ) -> None:
-    """Reload the config entry when options are updated."""
+    """Reload the config entry when its data or options are updated.
+
+    The single reload owner of a loaded entry. An entry whose setup failed
+    has no listener; the config flow reloads that one itself
+    (``_save_and_reload``).
+    """
     await hass.config_entries.async_reload(entry.entry_id)
 
 

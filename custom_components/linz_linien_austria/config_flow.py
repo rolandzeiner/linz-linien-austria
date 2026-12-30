@@ -17,13 +17,12 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
-    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
 )
 from homeassistant.const import CONF_SCAN_INTERVAL
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -103,6 +102,25 @@ def _settings_schema(
     if extra:
         fields.update(extra)
     return vol.Schema(fields)
+
+
+@callback
+def _save_and_reload(hass: HomeAssistant, entry: ConfigEntry, **changes: Any) -> None:
+    """Write the entry and have it reloaded exactly once.
+
+    The update listener from __init__.py reloads after a write, so a reload
+    from here next to it would be a second one. It stays quiet in two cases,
+    and the flow would then say "successful" while the entry stays dead:
+
+    - The setup had failed: the listener exists only after a successful one.
+      Look for it before the write, whose reload removes it.
+    - Nothing changed, for example when an entry that failed is confirmed
+      with the settings it has.
+    """
+    has_listener = bool(entry.update_listeners)
+    changed = hass.config_entries.async_update_entry(entry, **changes)
+    if not (has_listener and changed):
+        hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
 class LinzLinienAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -247,19 +265,6 @@ class LinzLinienAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"stop_name": self._selected_stop["name"]},
         )
 
-    def _save_and_abort(self, entry: ConfigEntry, **changes: Any) -> ConfigFlowResult:
-        """Write the entry and end the flow; the entry is reloaded exactly once.
-
-        A loaded entry has the update listener from __init__.py, which reloads
-        on this write; a reloading abort next to it would reload twice. An
-        entry whose setup failed has no listener, so the flow reloads it here:
-        otherwise it says "successful" and the entry stays dead until the next
-        restart.
-        """
-        if entry.state is ConfigEntryState.LOADED:
-            return self.async_update_and_abort(entry, **changes)
-        return self.async_update_reload_and_abort(entry, **changes)
-
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -288,7 +293,8 @@ class LinzLinienAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
                 for key, value in entry.options.items()
                 if key not in _RECONFIGURE_KEYS
             }
-            return self._save_and_abort(entry, data=new_data, options=new_options)
+            _save_and_reload(self.hass, entry, data=new_data, options=new_options)
+            return self.async_abort(reason="reconfigure_successful")
 
         # Prefill from the merged view, the same values the entities use.
         return self.async_show_form(
@@ -320,16 +326,16 @@ class LinzLinienAustriaOptionsFlow(OptionsFlow):
         config = {**self.config_entry.data, **self.config_entry.options}
 
         if user_input is not None:
-            return self.async_create_entry(
-                data={
-                    CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
-                    CONF_LIMIT: int(user_input[CONF_LIMIT]),
-                    CONF_LINES: list(user_input.get(CONF_LINES) or []),
-                    CONF_SHOW_STOP_SEQUENCE: bool(
-                        user_input.get(CONF_SHOW_STOP_SEQUENCE, False)
-                    ),
-                }
-            )
+            options = {
+                CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                CONF_LIMIT: int(user_input[CONF_LIMIT]),
+                CONF_LINES: list(user_input.get(CONF_LINES) or []),
+                CONF_SHOW_STOP_SEQUENCE: bool(
+                    user_input.get(CONF_SHOW_STOP_SEQUENCE, False)
+                ),
+            }
+            _save_and_reload(self.hass, self.config_entry, options=options)
+            return self.async_create_entry(data=options)
 
         lines_field = {
             vol.Optional(
