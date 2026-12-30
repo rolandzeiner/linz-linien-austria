@@ -7,5 +7,5 @@ pytest-homeassistant>=2026.12.4
 # Used by pytest.ini and not brought along by pytest-homeassistant.
 pytest-cov==7.1.0
 pytest-timeout==2.4.0
-mypy==2.4.1
-ruff==0.17.6
+mypy==2.5.0
+ruff==0.17.8
