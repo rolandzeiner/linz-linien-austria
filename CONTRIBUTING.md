@@ -27,10 +27,10 @@ Before a PR, run the gate in *Verification gate*. It is what CI runs, so failing
 ## Python environment
 
 - The project uses [`uv`](https://docs.astral.sh/uv/) for Python environments, the same tool CI installs with (`astral-sh/setup-uv` and `uv pip install --system`), so a gate that passes locally resolves what CI resolves. Plain `python -m venv` and `pip` work too.
-- `3.14` is the CI interpreter and what `pytest-homeassistant-custom-component` requires. It is deliberately not the support floor; see *Two Python versions*.
+- `3.14` is the CI interpreter and what `pytest-homeassistant` requires. It is deliberately not the support floor; see *Two Python versions*.
 - `pre-commit install` runs ruff, ruff-format, mypy and `vp check` on every commit, plus the whitespace hooks, from which the built bundle is excluded (see *Card toolchain*).
-- A venv built months ago drifts from `requirements_test.txt`. Re-run `uv pip install -U -r requirements_test.txt` after a pin bump and whenever you come back to the repo; the `-U` is what moves a floating range such as PHACC's.
-- `requirements_test.txt` carries its own rules in its header comment: PHACC governs the test stack, and nothing it pins is declared again.
+- A venv built months ago drifts from `requirements_test.txt`. Re-run `uv pip install -U -r requirements_test.txt` after a pin bump and whenever you come back to the repo; the `-U` is what moves a floor such as `pytest-homeassistant`'s.
+- `requirements_test.txt` carries its own rules in its header comment: `pytest-homeassistant` governs the test stack, and nothing it pins is declared again.
 - `custom_components/linz_linien_austria/_dev_fixture.py` is gitignored and the `no-dev-fixture` CI job fails if it ever lands. It injects synthetic data for local card work.
 
 ## Two Python versions
@@ -124,7 +124,7 @@ Two of these are easy to skip and expensive to skip:
 
 ## Tests
 
-**Python.** `pytest tests/` runs on `pytest-homeassistant-custom-component`. `tests/conftest.py` holds what a new test starts from: `make_response_cm()` stands in for an aiohttp response, and four autouse fixtures are on in every test (`auto_enable_custom_integrations`, `mock_aiohttp_session`, `_collapse_domain_cooldown` and `no_deprecated_ha_api`). `test_api_client.py` is an AST guard: it fails on any Home Assistant or `const.py` import in `api.py`, `parser.py` or `text.py`, and allows only `api → parser → text` between them. `test_user_agent.py` parametrises every outbound call site. `test_sensor.py` pins the sensor's attribute dict, which the card and user templates read: every key the card or the README promises is asserted there. The harness traps that cost an afternoon:
+**Python.** `pytest tests/` runs on `pytest-homeassistant`. `tests/conftest.py` holds what a new test starts from: `make_response_cm()` stands in for an aiohttp response, and four autouse fixtures are on in every test (`auto_enable_custom_integrations`, `mock_aiohttp_session`, `_collapse_domain_cooldown` and `no_deprecated_ha_api`). `test_api_client.py` is an AST guard: it fails on any Home Assistant or `const.py` import in `api.py`, `parser.py` or `text.py`, and allows only `api → parser → text` between them. `test_user_agent.py` parametrises every outbound call site. `test_sensor.py` pins the sensor's attribute dict, which the card and user templates read: every key the card or the README promises is asserted there. The harness traps that cost an afternoon:
 
 - The autouse `no_deprecated_ha_api` fixture fails any test that trips Home Assistant's deprecation channel, in both of HA's message shapes. A test that exercises a deprecated API on purpose takes `@pytest.mark.allow_deprecated_ha_api`; don't weaken the fixture.
 - `_collapse_domain_cooldown` zeroes the 15 s domain cooldown, or a test that fetches twice sits it out in wall clock. A test of the cooldown arithmetic itself opts out with `@pytest.mark.real_domain_cooldown`.
@@ -163,7 +163,7 @@ npx vp test run --coverage --coverage.provider=v8 --coverage.reporter=text \
 | Package | Pin | Why |
 |---|---|---|
 | `ruff`, `mypy` | exact, `requirements_test.txt` | CI runs nightly; a floating linter turns the build red with no code change. The ruff `rev:` in `.pre-commit-config.yaml` must match; the mypy hook runs `.venv/bin/mypy`, so it follows the pin by itself. |
-| `pytest-homeassistant-custom-component` | `>=` floor with a `<` cap | it tracks HA core; pinning it would freeze the HA version tested against |
+| `pytest-homeassistant` | `>=` floor, no cap | one release per Home Assistant version; a pin or a cap would freeze the version tested against |
 | `vite-plus` | exact, `package.json` | it decides what the committed bundle looks like; the `vite` override names the same version |
 | `happy-dom` | exact | it decides what the DOM suites see; the siblings keep one version |
 | `lit` | caret | maintained, keeps semver |

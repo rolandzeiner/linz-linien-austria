@@ -21,7 +21,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.linz_linien_austria.api import EfaTimeoutError
 from custom_components.linz_linien_austria.const import (

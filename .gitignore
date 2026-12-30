@@ -156,3 +156,6 @@ private_*.py
 # ───────────────────────────────────────────────────────────────────
 custom_components/*/_dev_fixture.py
 .vitest/
+
+# Where the test package keeps the Home Assistant config a test writes to.
+tests/testing_config/

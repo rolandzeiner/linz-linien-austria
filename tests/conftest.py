@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_SCAN_INTERVAL
-from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
-from pytest_homeassistant_custom_component.test_util.aiohttp import (
+from pytest_homeassistant.syrupy import HomeAssistantSnapshotExtension
+from pytest_homeassistant.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 from syrupy.assertion import SnapshotAssertion
@@ -18,8 +18,6 @@ from custom_components.linz_linien_austria.const import (
     CONF_STOP_ID,
     CONF_STOP_NAME,
 )
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 
 @pytest.fixture(autouse=True)
@@ -92,11 +90,11 @@ def auto_enable_custom_integrations(
 def mock_aiohttp_session(aioclient_mock: AiohttpClientMocker) -> Generator[None]:
     """Guarantee no test reaches the network, and stub the alerts refresh.
 
-    `aioclient_mock` is PHACC's own HTTP mock (`plugins.py` ->
+    `aioclient_mock` is pytest-homeassistant's HTTP mock (`plugins.py` ->
     `AiohttpClientMocker`). Depending on it patches
     `homeassistant.helpers.aiohttp_client._async_create_clientsession`, so
     no real ClientSession is ever built and pycares' DNS-resolver thread —
-    which pytest-HACC's `verify_cleanup` fails the run over — never starts.
+    which its `verify_cleanup` fails the run over — never starts.
     It also raises `AssertionError: No mock registered for ...` on any
     unmatched request, so a test that forgets to stub a fetch fails loudly
     instead of quietly hitting the live EFA endpoint.
