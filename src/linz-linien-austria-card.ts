@@ -81,32 +81,35 @@ export class LinzLinienAustriaCard extends LitElement {
     return document.createElement("linz-linien-austria-card-editor");
   }
 
-  /** Stub returned to the HA card picker. Auto-pick the first sensor
-   *  produced by this integration so the picker's preview tile renders
-   *  a live card instead of the empty-state branch. We identify "our"
-   *  sensors by the marker attributes the integration always emits
-   *  (`stop_id` + `departures`) — works even when the user customised
-   *  the entity_id, and doesn't depend on the `attribution` string
-   *  being present at the exact moment the picker probes states.
+  /** Stub returned to the HA card picker: a stop of this integration, so
+   *  the picker's preview tile renders a live card instead of the
+   *  empty-state branch. `unused` is what the picker passes: the entities no
+   *  card on this dashboard shows yet, so a second card starts with the
+   *  second stop. Among those, one with departures, so that the preview has
+   *  something to show. We identify "our" sensors by the marker attributes
+   *  the integration always emits (`stop_id` + `departures`) — works even
+   *  when the user customised the entity_id.
    *
    *  No defaults in here: the card fills those in through normaliseConfig(). A
    *  default in the stub is saved into the YAML, which is how a
    *  `show_hero: true` here hid the editor showing Hero off on every
    *  card written by hand. */
-  public static getStubConfig(hass?: HomeAssistant): Record<string, unknown> {
-    const stub: Record<string, unknown> = {};
-    if (!hass) return stub;
-    const match = Object.keys(hass.states).find((id) => {
-      if (!id.startsWith("sensor.")) return false;
-      const attrs = hass.states[id]?.attributes;
-      return (
-        attrs !== undefined && typeof attrs.stop_id === "string" && Array.isArray(attrs.departures)
-      );
-    });
-    if (match) {
-      stub.entity = match;
-    }
-    return stub;
+  public static getStubConfig(
+    hass?: HomeAssistant,
+    unused: readonly string[] = [],
+  ): Record<string, unknown> {
+    if (!hass) return {};
+    const departures = (id: string): unknown => hass.states[id]?.attributes.departures;
+    const stops = Object.keys(hass.states).filter(
+      (id) =>
+        id.startsWith("sensor.") &&
+        typeof hass.states[id]?.attributes.stop_id === "string" &&
+        Array.isArray(departures(id)),
+    );
+    const fresh = stops.filter((id) => unused.includes(id));
+    const pool = fresh.length > 0 ? fresh : stops;
+    const entity = pool.find((id) => (departures(id) as unknown[]).length > 0) ?? pool[0];
+    return entity ? { entity } : {};
   }
 
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -437,7 +440,6 @@ export class LinzLinienAustriaCard extends LitElement {
             </header>`;
   }
 
-  /** The departure list, or its one empty row. */
   /** What an empty departure list says. `unknown` with a null `stop_id`
    *  means no poll has landed yet: after a restart each stop's first poll
    *  waits its turn in the integration's 15 s cooldown, and "No upcoming
@@ -448,6 +450,7 @@ export class LinzLinienAustriaCard extends LitElement {
     return filtered ? "card.no_matches_for_filter" : "card.no_departures";
   }
 
+  /** The departure list, or its one empty row. */
   private _renderList(departures: Departure[], emptyKey: string): TemplateResult {
     return html`<ul class="departures" role="list">
                 ${

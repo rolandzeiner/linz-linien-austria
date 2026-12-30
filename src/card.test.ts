@@ -287,6 +287,28 @@ describe("stub config", () => {
     expect(ctor.getStubConfig(h)).toEqual({ entity: "sensor.hbf" });
     expect(ctor.getStubConfig(hass())).toEqual({});
   });
+
+  it("prefers a stop no card shows yet, and one with departures among those", () => {
+    const ctor = customElements.get("linz-linien-austria-card") as unknown as {
+      getStubConfig(h: HomeAssistant, unused?: string[]): Record<string, unknown>;
+    };
+    const stop = (id: string, departures: unknown[]) => ({
+      entity_id: id,
+      state: "3",
+      attributes: { stop_id: "60501720", departures },
+    });
+    const h = hass({
+      "sensor.a": stop("sensor.a", []),
+      "sensor.b": stop("sensor.b", [{ line: "2" }]),
+      "sensor.c": stop("sensor.c", []),
+      "sensor.d": stop("sensor.d", [{ line: "4" }]),
+    });
+    expect(ctor.getStubConfig(h)).toEqual({ entity: "sensor.b" });
+    expect(ctor.getStubConfig(h, ["sensor.c", "sensor.d"])).toEqual({ entity: "sensor.d" });
+    expect(ctor.getStubConfig(h, ["sensor.c"])).toEqual({ entity: "sensor.c" });
+    // Every stop is on the dashboard already: a stop in use beats an empty card.
+    expect(ctor.getStubConfig(h, ["light.kitchen"])).toEqual({ entity: "sensor.b" });
+  });
 });
 
 describe("stops ahead", () => {
