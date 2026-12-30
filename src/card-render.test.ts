@@ -98,7 +98,11 @@ async function markup(config: Record<string, unknown>, h: HomeAssistant): Promis
   const comments: Node[] = [];
   while (walker.nextNode()) comments.push(walker.currentNode);
   for (const c of comments) c.parentNode?.removeChild(c);
-  return copy.innerHTML.replace(/>\s+</g, "><").trim();
+  // The banner's tag carries its revision, which says nothing about this card.
+  return copy.innerHTML
+    .replaceAll(/(rz-version-banner)-r\d+/g, "$1")
+    .replace(/>\s+</g, "><")
+    .trim();
 }
 
 describe("render", () => {

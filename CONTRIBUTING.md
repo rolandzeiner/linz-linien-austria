@@ -139,7 +139,7 @@ A change to what the card does comes with a test that fails without it.
 
 ### Snapshots
 
-`card-render.test.ts` stores the rendered markup under `src/__snapshots__/`, with Lit's comment markers and the whitespace between tags stripped, so moving a template around does not show up as a change but attribute order and text do. After an intended change to what the card draws, regenerate with `npx vp test run -u`, review the diff, and commit the snapshot with the code.
+`card-render.test.ts` stores the rendered markup under `src/__snapshots__/`, with Lit's comment markers, the whitespace between tags and the banner tag's revision stripped, so moving a template around does not show up as a change but attribute order and text do. After an intended change to what the card draws, regenerate with `npx vp test run -u`, review the diff, and commit the snapshot with the code.
 
 ### Coverage
 
