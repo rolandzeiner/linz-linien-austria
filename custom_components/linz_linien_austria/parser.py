@@ -17,12 +17,11 @@ from typing import Any, Final
 
 from .text import decode_html, flatten_lines
 
-# Hard cap on onward stops kept per departure. The longest Linz routes
-# run ~30 stops end to end, so a vehicle leaving its first stop can
-# legitimately carry near that many; 25 keeps the common case whole
-# while bounding the attribute payload if the upstream ever returns
-# something pathological.
-MAX_STOPS_AHEAD: Final = 25
+# Hard cap on onward stops kept per departure, against an upstream that
+# returns something pathological. No real trip may reach it, or its list
+# ends before the terminus: the longest one measured (2026-12-30, bus 19
+# from Pichlinger See) has 54 stops ahead, the trams 1 and 2 have 34 and 43.
+MAX_STOPS_AHEAD: Final = 80
 
 
 def _parse_stopfinder(payload: dict[str, Any]) -> list[dict[str, Any]]:

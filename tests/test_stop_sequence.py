@@ -106,6 +106,12 @@ def test_delay_only_surfaces_when_realtime_valid() -> None:
     assert kudlich["delay_minutes"] == 2
 
 
+def test_onward_stops_reach_the_terminus_of_the_longest_line() -> None:
+    """Bus 19 has 54 stops ahead at its first stop; none of them is cut."""
+    raw = [{"nameWO": f"Stop {i}", "ref": {"id": str(i)}} for i in range(54)]
+    assert _parse_onward_stops(raw)[-1]["name"] == "Stop 53"
+
+
 def test_onward_stops_capped() -> None:
     """A pathological upstream list is bounded before it hits attributes."""
     raw = [
