@@ -7,9 +7,9 @@
  * They pin what the card draws, so a restructuring of render() that keeps
  * every snapshot unchanged has kept the output unchanged for these configs.
  *
- * Lit's comment markers and the whitespace between tags are stripped, so
- * moving a template around does not show up as a change; attribute order
- * and text do.
+ * Lit's comment markers, the whitespace between tags and the banner tag's
+ * revision are stripped, so moving a template around does not show up as a
+ * change; attribute order and text do.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -98,7 +98,11 @@ async function markup(config: Record<string, unknown>, h: HomeAssistant): Promis
   const comments: Node[] = [];
   while (walker.nextNode()) comments.push(walker.currentNode);
   for (const c of comments) c.parentNode?.removeChild(c);
-  return copy.innerHTML.replace(/>\s+</g, "><").trim();
+  // The banner's tag carries its revision, which says nothing about this card.
+  return copy.innerHTML
+    .replaceAll(/(rz-version-banner)-r\d+/g, "$1")
+    .replace(/>\s+</g, "><")
+    .trim();
 }
 
 describe("render", () => {

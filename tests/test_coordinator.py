@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import UpdateFailed
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.linz_linien_austria.api import (
     EfaApiError,
@@ -890,11 +890,6 @@ async def test_coordinator_keeps_last_known_position_when_absent(
         await coordinator.async_refresh()
 
     assert coordinator.latitude == pytest.approx(48.291028)
-
-
-# Quiet timedelta import — avoids "imported but unused" if the test
-# module is later trimmed.
-assert timedelta is not None
 
 
 @pytest.mark.real_domain_cooldown

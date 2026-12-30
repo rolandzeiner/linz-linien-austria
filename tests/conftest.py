@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_SCAN_INTERVAL
-from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
-from pytest_homeassistant_custom_component.test_util.aiohttp import (
+from pytest_homeassistant.syrupy import HomeAssistantSnapshotExtension
+from pytest_homeassistant.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 from syrupy.assertion import SnapshotAssertion
@@ -18,8 +18,6 @@ from custom_components.linz_linien_austria.const import (
     CONF_STOP_ID,
     CONF_STOP_NAME,
 )
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 
 @pytest.fixture(autouse=True)
@@ -51,11 +49,9 @@ def _collapse_domain_cooldown(request: pytest.FixtureRequest) -> Generator[None]
 def make_response_cm(resp: Any) -> MagicMock:
     """Build an async-context-manager wrapper around a fake response.
 
-    Production sites switched from `await session.get(...)` to
-    `async with session.get(...) as resp:` for deterministic
-    connection-pool release. Tests that mocked `session.get =
-    AsyncMock(return_value=resp)` need to switch to a sync-call
-    factory whose return value is itself an async CM:
+    Production code uses `async with session.get(...) as resp:`, which
+    gives the connection back to the pool at a known point, so a mocked
+    `session.get` must return an async CM:
     `session.get = MagicMock(return_value=make_response_cm(resp))`.
     """
     cm = MagicMock()
@@ -92,11 +88,12 @@ def auto_enable_custom_integrations(
 def mock_aiohttp_session(aioclient_mock: AiohttpClientMocker) -> Generator[None]:
     """Guarantee no test reaches the network, and stub the alerts refresh.
 
-    `aioclient_mock` is PHACC's own HTTP mock (`plugins.py` ->
+    `aioclient_mock` is pytest-homeassistant's HTTP mock (`plugins.py` ->
     `AiohttpClientMocker`). Depending on it patches
     `homeassistant.helpers.aiohttp_client._async_create_clientsession`, so
     no real ClientSession is ever built and pycares' DNS-resolver thread —
-    which pytest-HACC's `verify_cleanup` fails the run over — never starts.
+    which pytest-homeassistant's `verify_cleanup` fails the run over —
+    never starts.
     It also raises `AssertionError: No mock registered for ...` on any
     unmatched request, so a test that forgets to stub a fetch fails loudly
     instead of quietly hitting the live EFA endpoint.
@@ -400,7 +397,7 @@ def no_deprecated_ha_api(
 ) -> Generator[None]:
     """Fail any test that trips Home Assistant's deprecation channel.
 
-    `frame.report_usage` logs through `_LOGGER.warning` and never calls
+    `frame.report_usage` reports through its logger and never calls
     `warnings.warn`, so `pytest.ini`'s `error::DeprecationWarning` filter
     cannot see it. This is that filter's counterpart for HA's own channel,
     and it runs on every test rather than on one.

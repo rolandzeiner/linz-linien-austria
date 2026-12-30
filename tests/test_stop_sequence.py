@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.linz_linien_austria.api import fetch_departures
 from custom_components.linz_linien_austria.const import (
@@ -104,6 +104,12 @@ def test_delay_only_surfaces_when_realtime_valid() -> None:
     # depValid gates its delay.
     assert kudlich["arrival"] == "2026-07-24T19:00:00"
     assert kudlich["delay_minutes"] == 2
+
+
+def test_onward_stops_reach_the_terminus_of_the_longest_line() -> None:
+    """Bus 19 has 54 stops ahead at its first stop; none of them is cut."""
+    raw = [{"nameWO": f"Stop {i}", "ref": {"id": str(i)}} for i in range(54)]
+    assert _parse_onward_stops(raw)[-1]["name"] == "Stop 53"
 
 
 def test_onward_stops_capped() -> None:

@@ -75,6 +75,31 @@ describe("registration", () => {
     const cards = (window as unknown as WindowWithCustomCards).customCards;
     expect(cards.map((c) => c.type)).toContain("linz-linien-austria-card");
   });
+
+  it("suggests the card for this integration's sensors only", () => {
+    const entry = (
+      window as unknown as {
+        customCards: Array<{
+          type: string;
+          getEntitySuggestion(h: HomeAssistant, id: string): unknown;
+        }>;
+      }
+    ).customCards.find((c) => c.type === "linz-linien-austria-card")!;
+    const h: HomeAssistant = {
+      ...hass(),
+      entities: {
+        "sensor.hbf": { platform: "linz_linien_austria" },
+        "button.hbf": { platform: "linz_linien_austria" },
+        "sensor.other": { platform: "demo" },
+      },
+    };
+    expect(entry.getEntitySuggestion(h, "sensor.hbf")).toEqual({
+      config: { type: "custom:linz-linien-austria-card", entity: "sensor.hbf" },
+    });
+    for (const id of ["button.hbf", "sensor.other", "sensor.gone"]) {
+      expect(entry.getEntitySuggestion(h, id)).toBeNull();
+    }
+  });
 });
 
 describe("decorators", () => {
@@ -140,8 +165,8 @@ describe("empty states", () => {
     expect(alert?.textContent?.trim()).toBe("Entity not available: sensor.gone");
   });
 
-  // An outage used to read as "No upcoming departures", which is what a quiet
-  // stop says too, so a dead API looked like a broken install.
+  // An outage must not read as "No upcoming departures", which is what a quiet
+  // stop says too: a dead API would look like a broken install.
   const unavailable = (): HomeAssistant =>
     hass({
       "sensor.hbf": {
@@ -166,8 +191,8 @@ describe("empty states", () => {
     expect(text(el)).toContain("Can't reach LINZ AG LINIEN");
   });
 
-  // Without max_departures the cap used to fall back to the departure count,
-  // 0 on an empty stop, which hid the list and its empty row with it.
+  // Without max_departures the cap must not fall back to the departure count,
+  // 0 on an empty stop, which hides the list and its empty row with it.
   it.each([
     ["set", { max_departures: 5 }],
     ["unset", {}],
@@ -214,7 +239,7 @@ describe("empty states", () => {
   });
 
   // A profile language switch hands the card a new hass whose states are
-  // unchanged; the re-render gate used to skip it and keep the old text.
+  // unchanged; the re-render gate must not skip it and keep the old text.
   it.each([
     ["no entity", {}, "Keine Entität ausgewählt."],
     ["a missing entity", { entity: "sensor.gone" }, "Entität nicht verfügbar: sensor.gone"],
@@ -286,6 +311,28 @@ describe("stub config", () => {
     });
     expect(ctor.getStubConfig(h)).toEqual({ entity: "sensor.hbf" });
     expect(ctor.getStubConfig(hass())).toEqual({});
+  });
+
+  it("prefers a stop no card shows yet, and one with departures among those", () => {
+    const ctor = customElements.get("linz-linien-austria-card") as unknown as {
+      getStubConfig(h: HomeAssistant, unused?: string[]): Record<string, unknown>;
+    };
+    const stop = (id: string, departures: unknown[]) => ({
+      entity_id: id,
+      state: "3",
+      attributes: { stop_id: "60501720", departures },
+    });
+    const h = hass({
+      "sensor.a": stop("sensor.a", []),
+      "sensor.b": stop("sensor.b", [{ line: "2" }]),
+      "sensor.c": stop("sensor.c", []),
+      "sensor.d": stop("sensor.d", [{ line: "4" }]),
+    });
+    expect(ctor.getStubConfig(h)).toEqual({ entity: "sensor.b" });
+    expect(ctor.getStubConfig(h, ["sensor.c", "sensor.d"])).toEqual({ entity: "sensor.d" });
+    expect(ctor.getStubConfig(h, ["sensor.c"])).toEqual({ entity: "sensor.c" });
+    // Every stop is on the dashboard already: a stop in use beats an empty card.
+    expect(ctor.getStubConfig(h, ["light.kitchen"])).toEqual({ entity: "sensor.b" });
   });
 });
 

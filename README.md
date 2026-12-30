@@ -1,7 +1,7 @@
 # <sub><sub><img src="https://raw.githubusercontent.com/rolandzeiner/linz-linien-austria/main/custom_components/linz_linien_austria/brand/icon.png" width="40" height="40" alt=""></sub></sub> Linz Linien Austria
 
 [![Marketplace](https://img.shields.io/badge/Marketplace-Catalog-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
-[![HA min version](https://img.shields.io/badge/Home%20Assistant-%3E%3D2025.1-blue.svg)](https://www.home-assistant.io/)
+[![HA min version](https://img.shields.io/badge/Home%20Assistant-%3E%3D2025.11-blue.svg)](https://www.home-assistant.io/)
 [![Version](https://img.shields.io/github/v/release/rolandzeiner/linz-linien-austria?label=version&color=blue)](https://github.com/rolandzeiner/linz-linien-austria/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![vibe-coded](https://img.shields.io/badge/vibe-coded-ff69b4?logo=musicbrainz&logoColor=white)](https://en.wikipedia.org/wiki/Vibe_coding)
@@ -37,7 +37,7 @@ Live departures for any stop in and around Linz, from the [LINZ AG LINIEN](https
 
 ## Requirements
 
-- Home Assistant **2025.1.0** or newer.
+- Home Assistant **2025.11.0** or newer.
 - Internet access to `https://www.linzag.at/static`. The service is open: no account or API key.
 
 ## Installation

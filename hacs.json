@@ -1,7 +1,7 @@
 {
   "name": "Linz Linien Austria",
   "country": ["AT"],
-  "homeassistant": "2025.1.0",
+  "homeassistant": "2025.11.0",
   "hacs": "2.0.0",
   "render_readme": true,
   "filename": "linz_linien_austria.zip",

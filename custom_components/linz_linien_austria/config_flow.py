@@ -1,8 +1,9 @@
 """Config flow for Linz Linien Austria.
 
-Two-step flow:
-    1. ``user`` — type a search query, see candidate stops, pick one.
-    2. ``stop`` — review the resolved stop, set scan interval / limit.
+Three-step flow:
+    1. ``user`` — type a search query.
+    2. ``pick`` — choose one of the matching stops.
+    3. ``settings`` — set scan interval, limit and onward stops.
 
 The flow performs a real STOPFINDER + DM probe before saving so the
 ``test-before-configure`` Quality-Scale rule is satisfied.
@@ -22,7 +23,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.const import CONF_SCAN_INTERVAL
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -104,12 +105,32 @@ def _settings_schema(
     return vol.Schema(fields)
 
 
+@callback
+def _save_and_reload(hass: HomeAssistant, entry: ConfigEntry, **changes: Any) -> None:
+    """Write the entry and have it reloaded exactly once.
+
+    The update listener from __init__.py reloads after a write, so a reload
+    from here next to it would be a second one. It stays quiet in two cases:
+
+    - The setup had failed: the listener exists only after a successful one.
+      The flow would say "successful" while the entry waits for its next
+      retry or, after a setup error, stays down. Look for the listener
+      before the write, whose reload removes it.
+    - Nothing changed: HA calls no listener. Saving still reloads, so a
+      loaded entry gets a fresh start too.
+    """
+    has_listener = bool(entry.update_listeners)
+    changed = hass.config_entries.async_update_entry(entry, **changes)
+    if not (has_listener and changed):
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
 class LinzLinienAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Linz Linien Austria."""
 
     # Bump VERSION + extend async_migrate_entry when entry.data shape changes
     # in a non-additive way (renames, removals, type changes). MINOR_VERSION
-    # bumps for additive changes that older HA versions can still load.
+    # bumps for additive changes that older releases can still load.
     # Tracks the config-entry schema, NOT the integration release version.
     #
     # v2 (0.7.0): CONF_LINES keys moved from "<line>:<destination text>" to
@@ -177,10 +198,9 @@ class LinzLinienAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
             if self._selected_stop is None:
                 errors["base"] = "no_results"
             else:
-                # Test-before-configure: probe the DM endpoint to make
-                # sure the stop actually answers — a stale stop ID from a
-                # bookmark would otherwise create a permanently-broken
-                # entry.
+                # Test-before-configure: probe the DM endpoint, so a stop
+                # the search lists but the departure monitor doesn't answer
+                # for never becomes an entry.
                 session = async_get_clientsession(self.hass)
                 try:
                     await fetch_departures(
@@ -274,9 +294,8 @@ class LinzLinienAustriaConfigFlow(ConfigFlow, domain=DOMAIN):
                 for key, value in entry.options.items()
                 if key not in _RECONFIGURE_KEYS
             }
-            return self.async_update_and_abort(
-                entry, data=new_data, options=new_options
-            )
+            _save_and_reload(self.hass, entry, data=new_data, options=new_options)
+            return self.async_abort(reason="reconfigure_successful")
 
         # Prefill from the merged view, the same values the entities use.
         return self.async_show_form(
@@ -308,16 +327,16 @@ class LinzLinienAustriaOptionsFlow(OptionsFlow):
         config = {**self.config_entry.data, **self.config_entry.options}
 
         if user_input is not None:
-            return self.async_create_entry(
-                data={
-                    CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
-                    CONF_LIMIT: int(user_input[CONF_LIMIT]),
-                    CONF_LINES: list(user_input.get(CONF_LINES) or []),
-                    CONF_SHOW_STOP_SEQUENCE: bool(
-                        user_input.get(CONF_SHOW_STOP_SEQUENCE, False)
-                    ),
-                }
-            )
+            options = {
+                CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                CONF_LIMIT: int(user_input[CONF_LIMIT]),
+                CONF_LINES: list(user_input.get(CONF_LINES) or []),
+                CONF_SHOW_STOP_SEQUENCE: bool(
+                    user_input.get(CONF_SHOW_STOP_SEQUENCE, False)
+                ),
+            }
+            _save_and_reload(self.hass, self.config_entry, options=options)
+            return self.async_create_entry(data=options)
 
         lines_field = {
             vol.Optional(
@@ -347,9 +366,9 @@ def _line_filter_options(entry: ConfigEntry) -> list[SelectOptionDict]:
     timetable period, so rush-hour and seasonal routes are offered even
     when nothing of theirs is departing right now.
 
-    Best-effort: if the coordinator hasn't fetched yet (a paused or
-    still-starting entry) the user gets an empty dropdown and can still
-    type a raw key via ``custom_value=True``.
+    Best-effort: if the coordinator hasn't fetched yet (an entry that isn't
+    loaded, or still waits for its first poll) the user gets an empty
+    dropdown and can still type a raw key via ``custom_value=True``.
     """
     coordinator = getattr(entry, "runtime_data", None)
     if coordinator is None or coordinator.data is None:

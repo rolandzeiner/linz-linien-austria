@@ -12,8 +12,8 @@ import aiohttp
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
-from pytest_homeassistant_custom_component.test_util.aiohttp import (
+from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
@@ -302,8 +302,8 @@ class _FakeResp:
 
     # `async with session.get(...) as resp:` requires the object the
     # synchronous `get()` returns to be an async context manager. The
-    # production code wraps every fetch in this CM since the audit fix
-    # for deterministic connection-pool release.
+    # production code wraps every fetch in this CM, for deterministic
+    # connection-pool release.
     async def __aenter__(self) -> Self:
         return self
 
