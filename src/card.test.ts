@@ -75,6 +75,31 @@ describe("registration", () => {
     const cards = (window as unknown as WindowWithCustomCards).customCards;
     expect(cards.map((c) => c.type)).toContain("linz-linien-austria-card");
   });
+
+  it("suggests the card for this integration's sensors only", () => {
+    const entry = (
+      window as unknown as {
+        customCards: Array<{
+          type: string;
+          getEntitySuggestion(h: HomeAssistant, id: string): unknown;
+        }>;
+      }
+    ).customCards.find((c) => c.type === "linz-linien-austria-card")!;
+    const h: HomeAssistant = {
+      ...hass(),
+      entities: {
+        "sensor.hbf": { platform: "linz_linien_austria" },
+        "button.hbf": { platform: "linz_linien_austria" },
+        "sensor.other": { platform: "demo" },
+      },
+    };
+    expect(entry.getEntitySuggestion(h, "sensor.hbf")).toEqual({
+      config: { type: "custom:linz-linien-austria-card", entity: "sensor.hbf" },
+    });
+    for (const id of ["button.hbf", "sensor.other", "sensor.gone"]) {
+      expect(entry.getEntitySuggestion(h, id)).toBeNull();
+    }
+  });
 });
 
 describe("decorators", () => {
