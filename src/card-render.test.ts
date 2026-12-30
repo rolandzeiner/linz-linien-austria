@@ -7,9 +7,9 @@
  * They pin what the card draws, so a restructuring of render() that keeps
  * every snapshot unchanged has kept the output unchanged for these configs.
  *
- * Lit's comment markers and the whitespace between tags are stripped, so
- * moving a template around does not show up as a change; attribute order
- * and text do.
+ * Lit's comment markers, the whitespace between tags and the banner tag's
+ * revision are stripped, so moving a template around does not show up as a
+ * change; attribute order and text do.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 

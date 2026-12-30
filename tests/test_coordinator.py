@@ -892,11 +892,6 @@ async def test_coordinator_keeps_last_known_position_when_absent(
     assert coordinator.latitude == pytest.approx(48.291028)
 
 
-# Quiet timedelta import — avoids "imported but unused" if the test
-# module is later trimmed.
-assert timedelta is not None
-
-
 @pytest.mark.real_domain_cooldown
 async def test_domain_cooldown_waits_out_remaining_slice(hass: HomeAssistant) -> None:
     """A recent domain call makes the next one sleep the remaining slice.

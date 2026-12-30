@@ -108,8 +108,9 @@ async def test_remove_entry_keeps_card_when_others_remain(
         new_callable=AsyncMock,
         return_value=parsed,
     ):
-        # add_to_hass kicks off async_setup_entry already; explicit
-        # async_setup() second call would trip OperationNotAllowed.
+        # Add and set up one at a time: setting up the first entry loads the
+        # component, and HA then sets up every entry already added. With both
+        # added first, the second async_setup() raises OperationNotAllowed.
         entry_a.add_to_hass(hass)
         await hass.config_entries.async_setup(entry_a.entry_id)
         entry_b.add_to_hass(hass)
@@ -186,13 +187,10 @@ async def test_failed_first_refresh_does_not_drift_entry_count(
 ) -> None:
     """A first-refresh failure must not bump ENTRY_COUNT_KEY.
 
-    Regression guard for the audit fix: previously the counter was
-    bumped (and the alerts task started) BEFORE
-    ``async_config_entry_first_refresh()``. A
-    ``ConfigEntryNotReady`` raise from the first refresh skips
-    ``async_unload_entry`` entirely, so on every flapping retry the
-    counter would drift up and the alerts task would never stop on
-    the last entry's failure cascade. Both stay quiet now.
+    The counter and the alerts task start only after the first refresh: HA
+    never calls ``async_unload_entry`` for a setup that raised, so an
+    earlier bump would drift up on every retry and the alerts task would
+    never stop.
     """
     entry = _make_entry()
     entry.add_to_hass(hass)
@@ -213,7 +211,7 @@ async def test_failed_first_refresh_does_not_drift_entry_count(
     assert entry.state is ConfigEntryState.SETUP_RETRY
     domain_data = hass.data.get(DOMAIN, {})
     # Counter must be 0 (or absent) — the bump is gated on a
-    # successful first refresh now.
+    # successful first refresh.
     assert (domain_data.get(ENTRY_COUNT_KEY) or 0) == 0
 
 
@@ -222,9 +220,8 @@ async def test_setup_uses_no_deprecated_ha_api(
 ) -> None:
     """HA reports deprecated API use to the logger, not via warnings.
 
-    `frame.report_usage` logs through `_LOGGER.warning`
-    (homeassistant/helpers/frame.py:393) and never calls `warnings.warn`,
-    so pytest.ini's `error::DeprecationWarning` cannot see it.
+    `frame.report_usage` (homeassistant/helpers/frame.py) reports through
+    its logger and never calls `warnings.warn`, so pytest.ini's `error::DeprecationWarning` cannot see it.
 
     Superseded as a *net* on 2026-08-29 by the `no_deprecated_ha_api`
     autouse fixture in conftest.py, which makes this assertion after every
@@ -261,7 +258,7 @@ async def test_setup_does_not_wait_on_the_alerts_fetch(hass: HomeAssistant) -> N
     ``async_setup_entry`` put that slot between the first successful
     poll and ``async_forward_entry_setups``, so the entry that polled
     first was the last to publish entities — three stops took ~45 s to
-    all appear after a restart. It runs as a background task now.
+    all appear after a restart. So it runs as a background task.
 
     Stalling the refresh forever is what makes this a real assertion:
     on the awaited version setup never returns and the entity never

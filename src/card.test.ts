@@ -165,8 +165,8 @@ describe("empty states", () => {
     expect(alert?.textContent?.trim()).toBe("Entity not available: sensor.gone");
   });
 
-  // An outage used to read as "No upcoming departures", which is what a quiet
-  // stop says too, so a dead API looked like a broken install.
+  // An outage must not read as "No upcoming departures", which is what a quiet
+  // stop says too: a dead API would look like a broken install.
   const unavailable = (): HomeAssistant =>
     hass({
       "sensor.hbf": {
@@ -191,8 +191,8 @@ describe("empty states", () => {
     expect(text(el)).toContain("Can't reach LINZ AG LINIEN");
   });
 
-  // Without max_departures the cap used to fall back to the departure count,
-  // 0 on an empty stop, which hid the list and its empty row with it.
+  // Without max_departures the cap must not fall back to the departure count,
+  // 0 on an empty stop, which hides the list and its empty row with it.
   it.each([
     ["set", { max_departures: 5 }],
     ["unset", {}],
@@ -239,7 +239,7 @@ describe("empty states", () => {
   });
 
   // A profile language switch hands the card a new hass whose states are
-  // unchanged; the re-render gate used to skip it and keep the old text.
+  // unchanged; the re-render gate must not skip it and keep the old text.
   it.each([
     ["no entity", {}, "Keine Entität ausgewählt."],
     ["a missing entity", { entity: "sensor.gone" }, "Entität nicht verfügbar: sensor.gone"],

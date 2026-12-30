@@ -258,8 +258,8 @@ async def test_reconfigure_updates_settings(hass: HomeAssistant) -> None:
 async def test_reconfigure_after_options_save_wins(hass: HomeAssistant) -> None:
     """Options and reconfigure write the same settings to different stores.
 
-    Readers merge options over data, so an options save used to outrank
-    every later reconfigure silently. Reconfigure now prefills from the
+    Readers merge options over data, so an options save would outrank
+    every later reconfigure silently. Reconfigure prefills from the
     merged view and drops the options copies of the keys it writes, while
     the line filter (options-only) survives.
     """
@@ -322,8 +322,8 @@ async def test_pick_probe_failure_surfaces_cannot_connect(
 ) -> None:
     """A stop that search found but the DM endpoint rejects must not save.
 
-    Without the probe a stale bookmarked stop id would create a
-    permanently broken entry that never produces a departure.
+    Without the probe it would become an entry that never produces a
+    departure.
     """
     from custom_components.linz_linien_austria.api import EfaApiError
 
@@ -375,7 +375,7 @@ async def test_new_entry_is_created_at_current_schema_version(
 
 
 # ---------------------------------------------------------------------
-# Options flow — line-filter picker sourced from the upstream roster
+# Saving settings reloads the entry exactly once
 # ---------------------------------------------------------------------
 
 
@@ -449,7 +449,7 @@ async def test_reconfigure_reloads_once(
 
     The update listener exists only after a successful setup and stays quiet
     when nothing changed. A flow that relies on it alone says "successful"
-    while the entry stays dead.
+    while the entry waits for its next retry or stays down.
     """
     entry = await _entry_in_state(hass, setup)
     assert entry.state is state
@@ -493,6 +493,11 @@ async def test_options_reload_once(
     assert entry.options[CONF_LIMIT] == 6
 
 
+# ---------------------------------------------------------------------
+# Options flow — line-filter picker sourced from the upstream roster
+# ---------------------------------------------------------------------
+
+
 def _lines_selector_options(result) -> list[dict[str, str]]:
     """Dig the line-filter selector's options out of a rendered options form."""
     from custom_components.linz_linien_austria.const import CONF_LINES
@@ -528,10 +533,10 @@ async def test_options_picker_labels_directions_readably(
     assert any(o["value"] == "17:R" for o in options)
 
 
-async def test_options_picker_empty_before_first_fetch(
+async def test_options_picker_empty_without_roster(
     hass: HomeAssistant,
 ) -> None:
-    """An entry that never fetched yields an empty picker, not a crash.
+    """An empty roster yields an empty picker, not a crash.
 
     `custom_value=True` on the selector means the user can still type a
     raw key, so an empty list is a degraded but usable state.

@@ -164,10 +164,10 @@ async def test_migration_survives_upstream_failure(
 ) -> None:
     """An outage at upgrade time must not brick the entry.
 
-    HA wraps async_migrate_entry in `except Exception: return False`, and
-    False is terminal (MIGRATION_ERROR — user has to delete and re-add).
-    There is no retry path, so a failed roster fetch must park the keys
-    and let the entry reach v2 rather than raise.
+    Up to HA 2026.9 any exception from async_migrate_entry ends in
+    MIGRATION_ERROR, which nothing retries before a restart, so a failed
+    roster fetch must park the keys and let the entry reach v2 rather
+    than raise.
     """
     entry = _v1_entry(data_lines=["2:solarCity"])
     entry.add_to_hass(hass)

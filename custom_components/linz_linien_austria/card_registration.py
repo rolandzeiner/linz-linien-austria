@@ -37,7 +37,7 @@ from homeassistant.util.hass_dict import HassKey
 from .const import CARD_FILENAME, CARD_URL_BASE, CARD_VERSION
 
 # Typed access to LovelaceData via the public HassKey HA exposes since
-# 2024.x. The string fallback covers HA versions that pre-date the key
+# 2025.2. The string fallback covers HA versions that pre-date the key
 # (very old installs that would also be missing other modern API surfaces
 # we depend on, but the lookup itself shouldn't crash on import).
 try:
@@ -93,7 +93,7 @@ class JSModuleRegistration:
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the registrar."""
         self.hass = hass
-        # Prefer the typed HassKey introduced in HA 2024.x — the bare
+        # Prefer the typed HassKey introduced in HA 2025.2 — the bare
         # string lookup is what HA core can rename without notice (see
         # the LovelaceData `mode` → `resource_mode` rename across
         # HA 2026.1 → 2026.2 documented in the module docstring).
@@ -155,10 +155,12 @@ class JSModuleRegistration:
         """Have Lovelace read its stored resource list.
 
         HA reads it only when a client first asks for it. Waiting for that
-        gave the first page opened after an update the old ``?v=`` URL, and
-        with it the old card. HA doesn't guard the read against a second one
-        at the same time: the later one puts the stored list back over
-        whatever the first caller has changed since, hence the lock.
+        would give the first page opened after an update the old ``?v=`` URL,
+        and with it the old card. HA doesn't guard the read against a second
+        one at the same time: the later one puts the stored list back over
+        whatever the first caller has changed since, hence the lock. It covers
+        the integrations that carry this module, not a page that asks HA for
+        the list at that moment.
         """
         assert self.lovelace is not None
         async with self.hass.data.setdefault(_RESOURCES_LOCK, asyncio.Lock()):

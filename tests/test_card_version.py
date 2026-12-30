@@ -1,8 +1,8 @@
 """Lock the byte-for-byte version sync between manifest, Python, and TS.
 
 Without this assertion, a maintainer can silently bump one side and ship
-a release whose CARD_VERSION mismatch triggers HA's reload-banner loop
-(banner → reload → same JS → banner again, forever).
+a release whose CARD_VERSION mismatch shows every user the reload banner,
+and after the reload the same JS asks to clear a cache that is fine.
 
 Expected value is derived from ``INTEGRATION_VERSION`` — i.e. from
 ``manifest.json`` — so a manifest-only bump that forgets the TS side

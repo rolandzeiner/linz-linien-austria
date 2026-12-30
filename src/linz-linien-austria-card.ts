@@ -84,11 +84,13 @@ export class LinzLinienAustriaCard extends LitElement {
   /** Stub returned to the HA card picker: a stop of this integration, so
    *  the picker's preview tile renders a live card instead of the
    *  empty-state branch. `unused` is what the picker passes: the entities no
-   *  card on this dashboard shows yet, so a second card starts with the
-   *  second stop. Among those, one with departures, so that the preview has
-   *  something to show. We identify "our" sensors by the marker attributes
-   *  the integration always emits (`stop_id` + `departures`) — works even
-   *  when the user customised the entity_id.
+   *  card on this dashboard shows yet, without the `unknown` and
+   *  `unavailable` ones, so a second card starts with the second stop. Among
+   *  those, one with departures, so that the preview has something to show.
+   *  We identify "our" sensors by two marker attributes (`stop_id` +
+   *  `departures`), which works even when the user customised the entity_id.
+   *  A sensor that is unavailable or still waits for its first poll doesn't
+   *  carry both and is passed over.
    *
    *  No defaults in here: the card fills those in through normaliseConfig(). A
    *  default in the stub is saved into the YAML, which is how a
@@ -606,7 +608,7 @@ export class LinzLinienAustriaCard extends LitElement {
     // 10:43, Now, Live" instead of just the lead's identification. Each
     // time rides with the departure it belongs to — appending one at
     // the end would attach the lead's clock to the whole enumeration,
-    // which is the ambiguity the visible markup just stopped creating.
+    // which is the ambiguity the per-row clocks avoid.
     const ariaParts = group.map((d) => {
       const base = `${d.mot_name ? `${d.mot_name} ` : ""}${d.line} ${d.direction}`;
       const clock = clockFor(d);
@@ -1168,7 +1170,7 @@ export class LinzLinienAustriaCard extends LitElement {
    *  Bus, Funicular, Ferry, Other). Austrian municipal operators
    *  (Wiener Linien, LINZ Linien, etc.) use "Steig" on signage even for
    *  rail-bound trams; only ÖBB-style modes get "Gleis" by convention.
-   *  Mode codes match Mentz EFA — see api.py. */
+   *  Mode codes match Mentz EFA — see _MOT_NAMES in parser.py. */
   private _isRailMot(mot: number | undefined): boolean {
     return mot === 0 || mot === 1;
   }

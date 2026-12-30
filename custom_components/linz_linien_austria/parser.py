@@ -363,7 +363,7 @@ def _normalise_departure(
         stop_bay:       "Hauptbahnhof (Kärntnerstraße)"  # named bay
         operator:       "Linz Linien GmbH"
         delay_hint:     "Behinderung! Verspätung! Bitte Geduld!"
-        mot:            4              # mode-of-transport id (see const.py)
+        mot:            4              # mode-of-transport id (see _MOT_NAMES)
         stops_ahead:    [{...}]        # opt-in; see _parse_onward_stops
         mot_name:       "Tram"         # human-readable mode
         countdown:      3              # planned, in minutes

@@ -109,8 +109,7 @@ jobs:
     #
     # No separate guard for a stray backtick inside a Lit css/html template:
     # it ends the template early, and `vp check`'s type-check reports every
-    # shape of that (unknown property, syntax error), which the old regex
-    # guard could not, since it ended each template at the stray backtick.
+    # shape of that (unknown property, syntax error).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -150,10 +149,10 @@ jobs:
         # tests/test_card_version.py compares manifest.json against
         # src/const.ts, i.e. source vs source, never the built artefact.
         #
-        # Shipping it stale is the infinite-reload-banner bug: the card's
-        # WebSocket version check sees the bundle's old CARD_VERSION,
-        # shows the reload banner, the reload re-serves the same stale JS,
-        # and the banner comes straight back — for every HACS user.
+        # Shipping it stale misleads every HACS user: the bundle reports its
+        # old CARD_VERSION, so the banner asks for a reload, the same stale
+        # JS comes back, and the banner then says to clear a cache that is
+        # fine.
         run: |
           if ! git diff --exit-code -- custom_components/linz_linien_austria/www/; then
             echo "::error::Committed card bundle differs from a fresh build."

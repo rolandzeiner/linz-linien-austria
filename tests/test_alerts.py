@@ -302,8 +302,8 @@ class _FakeResp:
 
     # `async with session.get(...) as resp:` requires the object the
     # synchronous `get()` returns to be an async context manager. The
-    # production code wraps every fetch in this CM since the audit fix
-    # for deterministic connection-pool release.
+    # production code wraps every fetch in this CM, for deterministic
+    # connection-pool release.
     async def __aenter__(self) -> Self:
         return self
 

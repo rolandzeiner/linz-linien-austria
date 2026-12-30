@@ -65,9 +65,11 @@ async def _websocket_card_version(
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Linz Linien Austria component (domain-level init).
 
-    Card registration runs once per HA process — not per config entry. We
-    defer it to ``EVENT_HOMEASSISTANT_STARTED`` if HA is still starting up
-    so Lovelace is set up by the time we touch its resources.
+    Card registration runs once per HA process — not per config entry. While
+    HA is still starting up it waits for ``EVENT_HOMEASSISTANT_STARTED``, so
+    the work on the resource list doesn't hold up the start. Lovelace is set
+    up before this runs (``after_dependencies`` in manifest.json), and
+    ``JSModuleRegistration`` takes its handle right here.
     """
     hass.data.setdefault(DOMAIN, {})
 
@@ -104,12 +106,10 @@ async def async_migrate_entry(
     ``servingLines`` roster).
 
     The remap needs the stop's line roster, which costs one DM request.
-    That request must never be allowed to fail the migration: HA wraps
-    this call in a bare ``except Exception: return False``, and a
-    ``False`` return puts the entry in ``MIGRATION_ERROR`` — a terminal
-    state the user can only escape by deleting and re-adding the entry.
-    There is no retry path out of here, not even via
-    ``ConfigEntryNotReady``.
+    That request must never be allowed to fail the migration: up to HA
+    2026.9 any exception here, ``ConfigEntryNotReady`` included, puts the
+    entry in ``MIGRATION_ERROR``, where nothing retries it before the next
+    restart.
 
     So the fetch is best-effort. When it succeeds (the overwhelmingly
     common case) the filter is fully remapped before setup continues.
@@ -306,9 +306,9 @@ async def _async_reload_entry(
 ) -> None:
     """Reload the config entry when its data or options are updated.
 
-    The single reload owner of a loaded entry. An entry whose setup failed
-    has no listener; the config flow reloads that one itself
-    (``_save_and_reload``).
+    Two saves never get here, and the config flow reloads for them itself
+    (``_save_and_reload``): an entry whose setup failed has no listener, and
+    a write that changes nothing calls none.
     """
     await hass.config_entries.async_reload(entry.entry_id)
 
