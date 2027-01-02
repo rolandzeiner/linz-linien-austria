@@ -11,13 +11,16 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import sys
+from http import HTTPStatus
 from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.linz_linien_austria import card_registration
 from custom_components.linz_linien_austria.card_registration import (
@@ -25,7 +28,7 @@ from custom_components.linz_linien_austria.card_registration import (
     URL_BASE,
     JSModuleRegistration,
 )
-from custom_components.linz_linien_austria.const import CARD_VERSION
+from custom_components.linz_linien_austria.const import CARD_VERSION, DOMAIN
 
 
 def _make_lovelace(
@@ -73,7 +76,7 @@ async def test_init_handles_missing_lovelace(hass: HomeAssistant) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_async_register_skips_when_http_missing(
+async def test_register_path_skips_when_http_missing(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
     """In test envs `http` may not be loaded — must not crash."""
@@ -81,7 +84,7 @@ async def test_async_register_skips_when_http_missing(
     reg = JSModuleRegistration(hass)
     # Force the http guard to trigger.
     object.__setattr__(hass, "http", None)
-    await reg.async_register()  # must not raise
+    await reg.async_register_path()  # must not raise
 
 
 async def test_async_register_full_flow_in_storage_mode(
@@ -95,6 +98,7 @@ async def test_async_register_full_flow_in_storage_mode(
     fake_http = SimpleNamespace(async_register_static_paths=AsyncMock())
     object.__setattr__(hass, "http", fake_http)
 
+    await reg.async_register_path()
     await reg.async_register()
 
     fake_http.async_register_static_paths.assert_awaited_once()
@@ -112,6 +116,7 @@ async def test_async_register_yaml_mode_skips_resources(
     fake_http = SimpleNamespace(async_register_static_paths=AsyncMock())
     object.__setattr__(hass, "http", fake_http)
 
+    await reg.async_register_path()
     await reg.async_register()
 
     fake_http.async_register_static_paths.assert_awaited_once()
@@ -164,7 +169,7 @@ async def test_is_storage_mode_returns_false_when_neither_attr_present(
 
 
 # ---------------------------------------------------------------------------
-# _async_register_path
+# async_register_path
 # ---------------------------------------------------------------------------
 
 
@@ -176,7 +181,7 @@ async def test_register_path_registers_static_path(hass: HomeAssistant) -> None:
     fake_http = SimpleNamespace(async_register_static_paths=AsyncMock())
     object.__setattr__(hass, "http", fake_http)
 
-    await reg._async_register_path()
+    await reg.async_register_path()
 
     fake_http.async_register_static_paths.assert_awaited_once()
     config = fake_http.async_register_static_paths.call_args.args[0][0]
@@ -196,7 +201,7 @@ async def test_register_path_swallows_runtime_error(
     )
     object.__setattr__(hass, "http", fake_http)
 
-    await reg._async_register_path()  # must not raise
+    await reg.async_register_path()  # must not raise
 
 
 # ---------------------------------------------------------------------------
@@ -426,3 +431,21 @@ async def test_unregister_storage_mode_deletes_owned_resources(
         c.args[0] for c in lovelace.resources.async_delete_item.call_args_list
     )
     assert deleted_ids == ["ours-1", "ours-2"]
+
+
+async def test_the_bundle_is_served_while_ha_is_starting(
+    hass: HomeAssistant, hass_client_no_auth: ClientSessionGenerator
+) -> None:
+    """HA's web server answers before the started event, so the path must too.
+
+    The resource of the last run already sends every dashboard to the bundle,
+    and a page asks for it once: a 404 leaves the card out until a reload.
+    """
+    hass.set_state(CoreState.starting)
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, DOMAIN, {})
+    client = await hass_client_no_auth()
+
+    response = await client.get(f"{URL_BASE}/{JSMODULES[0]['filename']}")
+
+    assert response.status == HTTPStatus.OK

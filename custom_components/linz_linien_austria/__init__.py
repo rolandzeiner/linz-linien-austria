@@ -65,9 +65,10 @@ async def _websocket_card_version(
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Linz Linien Austria component (domain-level init).
 
-    Card registration runs once per HA process — not per config entry. While
-    HA is still starting up it waits for ``EVENT_HOMEASSISTANT_STARTED``, so
-    the work on the resource list doesn't hold up the start. Lovelace is set
+    Card registration runs once per HA process — not per config entry. The
+    bundle is served at once; while HA is still starting up, the resource
+    waits for ``EVENT_HOMEASSISTANT_STARTED``, so the work on the resource
+    list doesn't hold up the start. Lovelace is set
     up before this runs (``after_dependencies`` in manifest.json), and
     ``JSModuleRegistration`` takes its handle right here.
     """
@@ -83,6 +84,9 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     async_register_command(hass, _websocket_card_version)
 
     registration = JSModuleRegistration(hass)
+    # Right away: HA's web server answers before the started event, and the
+    # resource of the last run already sends every dashboard to the bundle.
+    await registration.async_register_path()
 
     async def _register_card(_event: Event | None = None) -> None:
         await registration.async_register()
