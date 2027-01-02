@@ -14,12 +14,13 @@ import sys
 from http import HTTPStatus
 from types import ModuleType, SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.setup import async_setup_component
+from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.linz_linien_austria import card_registration
@@ -29,6 +30,9 @@ from custom_components.linz_linien_austria.card_registration import (
     JSModuleRegistration,
 )
 from custom_components.linz_linien_austria.const import CARD_VERSION, DOMAIN
+from custom_components.linz_linien_austria.parser import _parse_dm
+
+from .conftest import BASE_ENTRY_DATA, EXAMPLE_DM_RESPONSE
 
 
 def _make_lovelace(
@@ -449,3 +453,33 @@ async def test_the_bundle_is_served_while_ha_is_starting(
     response = await client.get(f"{URL_BASE}/{JSMODULES[0]['filename']}")
 
     assert response.status == HTTPStatus.OK
+
+
+async def test_an_entry_added_after_the_last_one_brings_the_card_back(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Without a restart: `async_setup` doesn't run a second time."""
+
+    async def _add() -> MockConfigEntry:
+        entry = MockConfigEntry(domain=DOMAIN, data=dict(BASE_ENTRY_DATA))
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        return entry
+
+    assert await async_setup_component(hass, "http", {})
+    resources = _stored_lovelace(hass, hass_storage)
+    with patch(
+        "custom_components.linz_linien_austria.coordinator.fetch_departures",
+        AsyncMock(return_value=_parse_dm(EXAMPLE_DM_RESPONSE)),
+    ):
+        first = await _add()
+        registered = [item["url"] for item in resources.async_items()]
+        assert registered
+
+        await hass.config_entries.async_remove(first.entry_id)
+        await hass.async_block_till_done()
+        assert resources.async_items() == []
+
+        await _add()
+    assert [item["url"] for item in resources.async_items()] == registered
